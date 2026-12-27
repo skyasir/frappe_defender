@@ -34,6 +34,21 @@
     </section>
 
     <section class="flex flex-col gap-3">
+      <h3 class="text-lg font-semibold text-ink-gray-9">Live pop-ups</h3>
+      <Switch
+        v-model="flags.show_desk_popups"
+        label="Show pop-ups in the desk"
+        description="Every System Manager who is signed in sees a pop-up the moment an alert is raised."
+      />
+      <FormControl
+        v-model="form.attack_window_minutes"
+        type="number"
+        label="Attack pattern window (minutes)"
+        description="Two or more different risky changes inside this window raise one Critical &quot;Possible attack in progress&quot; alert."
+      />
+    </section>
+
+    <section class="flex flex-col gap-3">
       <h3 class="text-lg font-semibold text-ink-gray-9">What to watch</h3>
       <Switch v-for="t in toggles" :key="t.field" v-model="flags[t.field]" :label="t.label" :description="t.description" />
       <div class="grid gap-4 sm:grid-cols-2">
@@ -56,7 +71,7 @@
           v-model="form.rotate_if_unchanged_since"
           type="date"
           label="Flag secrets unchanged since"
-          description="For example 2026-12-23, the Frappe Cloud incident."
+          description="For example the date of a suspected breach. The breach checklist on the dashboard also counts from this date."
         />
       </div>
     </section>
@@ -75,7 +90,17 @@ const toggles = [
   { field: 'alert_on_server_script', label: 'Server Script added or changed' },
   { field: 'alert_on_failed_logins', label: 'Burst of failed logins from one IP' },
   { field: 'alert_on_new_ip_login', label: 'Admin logs in from a new IP' },
+  { field: 'alert_on_password_spraying', label: 'Failed logins on many accounts at once' },
+  { field: 'alert_on_settings_change', label: 'Security settings weakened (2FA off, password policy relaxed, signup opened)' },
+  { field: 'alert_on_integrations', label: 'Webhooks, OAuth clients, social login or LDAP added or changed' },
+  { field: 'alert_on_client_script', label: 'Client Scripts or website JavaScript added or changed' },
+  { field: 'alert_on_permissions', label: 'Guest or All given access to a DocType' },
+  { field: 'alert_on_impersonation', label: 'A user is impersonated' },
+  { field: 'alert_on_data_exfiltration', label: 'Bulk exports or bulk deletions' },
+  { field: 'alert_on_risky_files', label: 'Public HTML, SVG, JavaScript or script files uploaded' },
+  { field: 'alert_on_automation_burst', label: 'One user changing documents faster than a person can' },
 ].map((t) => ({ ...t, description: '' }))
+const allToggles = [...toggles, { field: 'show_desk_popups', label: '', description: '' }]
 
 const form = ref<any>(null)
 const flags = reactive<Record<string, boolean>>({})
@@ -86,7 +111,7 @@ watch(
   (value) => {
     if (!value) return
     form.value = { ...value, slack_webhook_url: '', telegram_bot_token: '' }
-    for (const t of toggles) flags[t.field] = !!value[t.field]
+    for (const t of allToggles) flags[t.field] = !!value[t.field]
   },
   { immediate: true },
 )
@@ -94,7 +119,7 @@ watch(
 const save = useAction('api.dashboard.save_settings')
 async function saveForm() {
   const values = { ...form.value }
-  for (const t of toggles) values[t.field] = flags[t.field] ? 1 : 0
+  for (const t of allToggles) values[t.field] = flags[t.field] ? 1 : 0
   await save.submit({ values })
   await settings.reload()
   toast.success('Settings saved')

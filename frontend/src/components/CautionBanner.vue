@@ -3,11 +3,8 @@
     v-if="caution?.show && !dismissed"
     theme="amber"
     icon="lucide-shield-alert"
-    title="Caution: your site needs attention"
+    title="Your defences need work"
     :primary-action="{ label: 'See what to fix', variant: 'solid', onClick: () => emit('fix') }"
-    :secondary-action="
-      reportable ? { label: 'Report to Frappe', iconLeft: 'lucide-life-buoy', onClick: () => emit('report') } : { label: 'Open alerts', route: { name: 'Alerts' } }
-    "
     dismissible
     @dismiss="dismissed = true"
   >
@@ -23,8 +20,8 @@
 import { ref } from 'vue'
 import { Alert } from 'frappe-ui'
 
-defineProps<{ caution?: { show: boolean; reasons: string[] }; reportable?: boolean }>()
-const emit = defineEmits<{ fix: []; report: [] }>()
+defineProps<{ caution?: { show: boolean; reasons: string[] } }>()
+const emit = defineEmits<{ fix: [] }>()
 // Dismissing hides it for this visit only; it comes back while the cause remains.
 const dismissed = ref(false)
 </script>

@@ -16,7 +16,24 @@ class SecurityAlert(Document):
 
 		acknowledged: DF.Check
 		alert_type: DF.Literal[
-			"New User", "Privileged Role", "API Key", "Server Script", "Failed Logins", "New IP Login", "Scan"
+			"New User",
+			"Privileged Role",
+			"API Key",
+			"Server Script",
+			"Failed Logins",
+			"New IP Login",
+			"Settings Weakened",
+			"Integration Change",
+			"Client Script",
+			"Permission Change",
+			"Impersonation",
+			"Password Spraying",
+			"Data Export",
+			"Mass Deletion",
+			"Risky File",
+			"Automation Burst",
+			"Possible Attack",
+			"Scan",
 		]
 		delivery_log: DF.SmallText | None
 		delivery_status: DF.Literal["Pending", "Sent", "Partly Sent", "Not Sent"]

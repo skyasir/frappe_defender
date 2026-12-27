@@ -13,7 +13,6 @@ from frappe.utils.data import get_system_timezone
 
 SUPPORT_PORTAL = "https://support.frappe.io/helpdesk/my-tickets/new"
 SECURITY_EMAIL = "security@frappe.io"
-INCIDENT_PAGE = "https://docs.frappe.io/cloud/security-incident-2026-12-23"
 MAILTO_LIMIT = 1800  # most mail apps cut a mailto: link beyond about 2000 characters
 
 
@@ -102,8 +101,8 @@ def _body(doc) -> str:
 		"Hello Frappe team,",
 		"",
 		"Watchtower detected the following security event on our Frappe Cloud site.",
-		"Please check the server and access logs for this period and tell us whether",
-		f"it is related to the incident of 23 December 2026 ({INCIDENT_PAGE}).",
+		"Please check the server and access logs for this period and let us know",
+		"whether you see anything related on your side.",
 		"",
 		"Site details",
 		f"- Site: {frappe.local.site}",

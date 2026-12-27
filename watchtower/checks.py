@@ -278,6 +278,71 @@ def server_scripts() -> Result:
 	)
 
 
+@check
+def guest_permissions() -> Result:
+	"""Anyone, even signed out, can change these DocTypes."""
+	open_to_guest = sorted(
+		set(
+			frappe.get_all(
+				"Custom DocPerm",
+				filters={"role": "Guest"},
+				or_filters={"write": 1, "create": 1, "delete": 1, "submit": 1},
+				pluck="parent",
+			)
+		)
+	)
+	return Result(
+		"Nothing writable by Guest",
+		"Access",
+		"Fail" if open_to_guest else "Pass",
+		"Critical",
+		f"Guest can change: {', '.join(open_to_guest[:5])}{' …' if len(open_to_guest) > 5 else ''}."
+		if open_to_guest
+		else "Signed-out visitors cannot change any DocType.",
+		"Open Role Permissions Manager and remove write, create and delete from Guest.",
+		"/desk/permission-manager",
+	)
+
+
+@check
+def outgoing_webhooks() -> Result:
+	"""Every enabled Webhook copies data to another server."""
+	from urllib.parse import urlparse
+
+	urls = frappe.get_all("Webhook", filters={"enabled": 1}, pluck="request_url")
+	hosts = sorted({urlparse(u or "").hostname or "?" for u in urls})
+	return Result(
+		"Webhooks you recognise",
+		"Data",
+		"Warn" if hosts else "Pass",
+		"Medium",
+		f"{len(urls)} active Webhook(s) send data to: {', '.join(hosts[:5])}{' …' if len(hosts) > 5 else ''}."
+		if hosts
+		else "No active Webhooks send data out.",
+		"Open each Webhook and disable any whose host you do not recognise.",
+		"/desk/webhook?enabled=1",
+	)
+
+
+@check
+def client_scripts() -> Result:
+	"""Code that runs in every user's browser."""
+	count = frappe.db.count("Client Script", {"enabled": 1})
+	website_js = bool((frappe.db.get_single_value("Website Script", "javascript") or "").strip())
+	risky = count or website_js
+	return Result(
+		"Browser scripts reviewed",
+		"Access",
+		"Warn" if risky else "Pass",
+		"Medium",
+		f"{count} active Client Script(s){' and website JavaScript' if website_js else ''}."
+		if risky
+		else "No Client Scripts or website JavaScript.",
+		"Review each script: attackers use them to capture passwords and sessions.",
+		"/desk/client-script?enabled=1",
+	)
+
+
 # ------------------------------------------------------------------ Secrets
 
 
@@ -320,7 +385,7 @@ def alert_channel() -> Result:
 		"Pass" if len(channels) > 1 else "Warn",
 		"Medium",
 		f"Alerts go to: {', '.join(channels)}.",
-		"Add a Slack or Telegram channel. The December 2026 attack took 8 hours to stop; email alone is slow.",
+		"Add a Slack or Telegram channel. Attacks move in minutes; email alone is slow.",
 		"/desk/watchtower-settings",
 	)
 

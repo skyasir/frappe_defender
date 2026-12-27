@@ -22,6 +22,17 @@
   "failed_login_threshold",
   "failed_login_window",
   "alert_on_new_ip_login",
+  "alert_on_settings_change",
+  "alert_on_integrations",
+  "alert_on_client_script",
+  "alert_on_permissions",
+  "alert_on_impersonation",
+  "alert_on_password_spraying",
+  "alert_on_data_exfiltration",
+  "alert_on_risky_files",
+  "alert_on_automation_burst",
+  "show_desk_popups",
+  "attack_window_minutes",
   "secrets_section",
   "rotation_days",
   "rotate_if_unchanged_since",
@@ -132,6 +143,75 @@
    "label": "Privileged user logs in from a new IP"
   },
   {
+   "default": "1",
+   "fieldname": "alert_on_settings_change",
+   "fieldtype": "Check",
+   "label": "Security settings weakened (2FA off, password policy relaxed, signup opened)"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_integrations",
+   "fieldtype": "Check",
+   "label": "Webhooks, OAuth clients, social login or LDAP added or changed"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_client_script",
+   "fieldtype": "Check",
+   "label": "Client Scripts or website JavaScript added or changed"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_permissions",
+   "fieldtype": "Check",
+   "label": "Guest or All given access to a DocType"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_impersonation",
+   "fieldtype": "Check",
+   "label": "A user is impersonated"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_password_spraying",
+   "fieldtype": "Check",
+   "label": "Failed logins on many accounts at once"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_data_exfiltration",
+   "fieldtype": "Check",
+   "label": "Bulk exports or bulk deletions"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_risky_files",
+   "fieldtype": "Check",
+   "label": "Public HTML, SVG, JavaScript or script files uploaded"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_automation_burst",
+   "fieldtype": "Check",
+   "label": "One user changing documents faster than a person can"
+  },
+  {
+   "default": "1",
+   "description": "A pop-up appears for every System Manager who is signed in, the moment an alert is raised.",
+   "fieldname": "show_desk_popups",
+   "fieldtype": "Check",
+   "label": "Show pop-ups in the desk"
+  },
+  {
+   "default": "60",
+   "description": "Two or more different risky changes inside this many minutes raise one Critical \"Possible attack in progress\" alert.",
+   "fieldname": "attack_window_minutes",
+   "fieldtype": "Int",
+   "label": "Attack pattern window (minutes)",
+   "non_negative": 1
+  },
+  {
    "fieldname": "secrets_section",
    "fieldtype": "Section Break",
    "label": "Secret rotation"
@@ -165,7 +245,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-27 10:00:00.000000",
+ "modified": "2026-12-28 03:00:00.000000",
  "modified_by": "Administrator",
  "module": "Watchtower",
  "name": "Watchtower Settings",

@@ -30,6 +30,9 @@ website_route_rules = [
 
 # Installation
 # ------------
+# Live security pop-ups in the desk
+app_include_js = "/assets/watchtower/js/watchtower_desk.js"
+
 after_install = "watchtower.install.after_install"
 
 # Awesome Bar (v16): "security", "scan", "secret" and "alert" jump straight to Watchtower.
@@ -44,6 +47,9 @@ on_login = "watchtower.events.on_login"
 # Each handler only records a Security Alert row; delivery is queued after the commit,
 # so a slow webhook never holds up the save and nothing here commits on its own (v16 rule).
 doc_events = {
+	"*": {
+		"on_trash": "watchtower.detectors.data.any_on_trash",
+	},
 	"User": {
 		"validate": "watchtower.events.user_validate",
 		"on_update": "watchtower.events.user_on_update",
@@ -52,13 +58,34 @@ doc_events = {
 		"on_update": "watchtower.events.server_script_on_update",
 	},
 	"Activity Log": {
-		"after_insert": "watchtower.events.activity_log_after_insert",
+		"after_insert": [
+			"watchtower.events.activity_log_after_insert",
+			"watchtower.detectors.access.activity_log_after_insert",
+		],
 	},
+	# Security settings weakened
+	"System Settings": {"on_update": "watchtower.detectors.config.system_settings_on_update"},
+	"Website Settings": {"on_update": "watchtower.detectors.config.website_settings_on_update"},
+	# Data leaving the site, and new ways in
+	"Webhook": {"on_update": "watchtower.detectors.integrations.webhook_on_update"},
+	"Social Login Key": {"on_update": "watchtower.detectors.integrations.social_login_key_on_update"},
+	"OAuth Client": {"on_update": "watchtower.detectors.integrations.oauth_client_on_update"},
+	"LDAP Settings": {"on_update": "watchtower.detectors.integrations.ldap_settings_on_update"},
+	# JavaScript in users' browsers
+	"Client Script": {"on_update": "watchtower.detectors.scripts.client_script_on_update"},
+	"Website Script": {"on_update": "watchtower.detectors.scripts.website_script_on_update"},
+	"Custom HTML Block": {"on_update": "watchtower.detectors.scripts.custom_html_block_on_update"},
+	# Access opened up
+	"Custom DocPerm": {"on_update": "watchtower.detectors.access.custom_docperm_on_update"},
+	# Dangerous files and machine-speed changes
+	"File": {"after_insert": "watchtower.detectors.data.file_after_insert"},
+	"Version": {"after_insert": "watchtower.detectors.data.version_after_insert"},
 }
 
-# Scheduled Tasks
-# ---------------
 scheduler_events = {
+	"cron": {
+		"*/5 * * * *": ["watchtower.detectors.data.scan_exports"],
+	},
 	"hourly_long": ["watchtower.secret_inventory.refresh"],
 	"daily_long": ["watchtower.tasks.daily_scan"],
 }
