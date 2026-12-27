@@ -1,7 +1,8 @@
 """Hooks that turn risky changes into Security Alerts.
 
-These are the changes attackers made on breached Frappe sites in December 2026:
-new users, admin roles, new API keys and Server Scripts, plus password guessing.
+These are the first moves of an attacker inside a Frappe site: new users, admin roles,
+API keys and Server Scripts, plus password guessing to get in. More attack families live
+in the detectors package.
 """
 
 import frappe

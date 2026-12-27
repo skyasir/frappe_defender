@@ -1,7 +1,7 @@
 """Server API for the /watchtower frappe-ui app. Every method is for System Managers only."""
 
 import frappe
-from frappe.utils import cint, get_user_display_id
+from frappe.utils import add_days, add_to_date, cint, get_user_display_id, getdate, now_datetime, today
 
 from watchtower.api.report import on_frappe_cloud
 from watchtower.utils import SETTINGS, get_settings, split_lines
@@ -18,6 +18,17 @@ SETTING_FIELDS = (
 	"failed_login_threshold",
 	"failed_login_window",
 	"alert_on_new_ip_login",
+	"show_desk_popups",
+	"attack_window_minutes",
+	"alert_on_settings_change",
+	"alert_on_integrations",
+	"alert_on_client_script",
+	"alert_on_permissions",
+	"alert_on_impersonation",
+	"alert_on_password_spraying",
+	"alert_on_data_exfiltration",
+	"alert_on_risky_files",
+	"alert_on_automation_burst",
 	"rotation_days",
 	"rotate_if_unchanged_since",
 )
@@ -51,6 +62,12 @@ def get_dashboard() -> dict:
 		"secrets": secrets,
 		"caution": _caution(scan, alerts, secrets),
 		"on_frappe_cloud": on_frappe_cloud(),
+		"threat": _threat(),
+		"activity": _activity(),
+		"surface": _attack_surface(),
+		"recovery": _recovery(scan),
+		"top_ips": _top_ips(),
+		"recent_logins": _recent_logins(),
 	}
 
 
@@ -175,10 +192,266 @@ def _caution(scan, alerts, secrets) -> dict:
 			"Your site is At Risk"
 			+ (f": {', '.join(critical)} failed." if critical else f" with a score of {scan['score']}%.")
 		)
-	if alerts["critical_open"]:
-		reasons.append(f"{alerts['critical_open']} critical alert(s) nobody has checked yet.")
 	if secrets["rotate_now"]:
 		reasons.append(f"{secrets['rotate_now']} stored secret(s) are overdue for rotation.")
 	if not scan:
 		reasons.append("No security scan has run yet.")
 	return {"show": bool(reasons), "reasons": reasons}
+
+
+# ------------------------------------------------------------------ live picture
+
+ACTIVITY_DAYS = 14
+STALE_DAYS = 90
+
+
+def _threat() -> dict:
+	"""Under Attack, Suspicious or Calm, from the alerts of the last 24 hours."""
+	since = add_to_date(now_datetime(), hours=-24)
+	attack = frappe.get_all(
+		"Security Alert",
+		filters={"alert_type": "Possible Attack", "acknowledged": 0, "creation": [">=", since]},
+		fields=ALERT_FIELDS,
+		order_by="creation desc",
+		limit=1,
+	)
+	serious = frappe.db.count(
+		"Security Alert",
+		{"acknowledged": 0, "severity": ["in", ["High", "Critical"]], "creation": [">=", since]},
+	)
+	last = frappe.db.get_value("Security Alert", {}, "creation", order_by="creation desc")
+	if attack:
+		level = "Under Attack"
+	elif serious:
+		level = "Suspicious"
+	else:
+		level = "Calm"
+	return {
+		"level": level,
+		"attack": attack[0] if attack else None,
+		"serious_24h": serious,
+		"alerts_24h": frappe.db.count("Security Alert", {"creation": [">=", since]}),
+		"last_alert": last,
+	}
+
+
+def _days() -> list[str]:
+	start = add_days(today(), -(ACTIVITY_DAYS - 1))
+	return [str(add_days(start, i)) for i in range(ACTIVITY_DAYS)]
+
+
+def _activity() -> dict:
+	"""Logins and alerts per day for the last two weeks."""
+	days = _days()
+	logins = {d: {"date": d, "Successful": 0, "Failed": 0} for d in days}
+	for row in frappe.db.sql(
+		"""select date(creation) as day, status, count(*) as n from `tabActivity Log`
+		where operation = 'Login' and creation >= %s group by date(creation), status""",
+		days[0],
+		as_dict=True,
+	):
+		bucket = logins.get(str(row.day))
+		if bucket is not None:
+			bucket["Successful" if row.status == "Success" else "Failed"] += cint(row.n)
+
+	alerts = {d: {"date": d, "Critical": 0, "High": 0, "Medium": 0, "Low": 0} for d in days}
+	for row in frappe.db.sql(
+		"""select date(creation) as day, severity, count(*) as n from `tabSecurity Alert`
+		where creation >= %s group by date(creation), severity""",
+		days[0],
+		as_dict=True,
+	):
+		bucket = alerts.get(str(row.day))
+		if bucket is not None and row.severity in bucket:
+			bucket[row.severity] += cint(row.n)
+
+	login_rows = list(logins.values())
+	return {
+		"logins": login_rows,
+		"alerts": list(alerts.values()),
+		"failed_total": sum(r["Failed"] for r in login_rows),
+		"success_total": sum(r["Successful"] for r in login_rows),
+	}
+
+
+def _system_users() -> list[dict]:
+	return frappe.get_all(
+		"User",
+		filters={"enabled": 1, "user_type": "System User", "name": ["not in", ["Guest"]]},
+		fields=["name", "last_login", "api_key", "last_password_reset_date"],
+	)
+
+
+def _admins() -> set[str]:
+	from watchtower.utils import privileged_roles
+
+	users = frappe.get_all(
+		"Has Role",
+		filters={"role": ["in", list(privileged_roles())], "parenttype": "User"},
+		pluck="parent",
+		distinct=True,
+	)
+	return set(users) | {"Administrator"}
+
+
+def _attack_surface() -> list[dict]:
+	"""The ways in that attackers use on Frappe sites, and how many of each this site has open."""
+	users = _system_users()
+	admins = _admins()
+	stale_before = add_days(today(), -STALE_DAYS)
+	scripts_on = cint(frappe.conf.get("server_script_enabled"))
+	return [
+		{
+			"label": "Admins",
+			"value": sum(1 for u in users if u.name in admins),
+			"hint": "Users with a privileged role",
+			"route": "/desk/user",
+		},
+		{
+			"label": "Users with API keys",
+			"value": sum(1 for u in users if u.api_key),
+			"hint": "Each key works without a password or 2FA",
+			"route": "/desk/user",
+		},
+		{
+			"label": "Active Server Scripts",
+			"value": frappe.db.count("Server Script", {"disabled": 0}),
+			"hint": "Server Scripts are on" if scripts_on else "Server Scripts are off for this site",
+			"route": "/desk/server-script",
+		},
+		{
+			"label": "Active Webhooks",
+			"value": frappe.db.count("Webhook", {"enabled": 1}),
+			"hint": "Each one sends data to an outside URL",
+			"route": "/desk/webhook",
+		},
+		{
+			"label": "Client Scripts",
+			"value": frappe.db.count("Client Script", {"enabled": 1}),
+			"hint": "Code that runs in users' browsers",
+			"route": "/desk/client-script",
+		},
+		{
+			"label": "Other ways to sign in",
+			"value": frappe.db.count("Social Login Key", {"enable_social_login": 1})
+			+ frappe.db.count("OAuth Client"),
+			"hint": "Social logins and OAuth clients",
+			"route": "/desk/oauth-client",
+		},
+		{
+			"label": "Open to Guest",
+			"value": len(
+				frappe.get_all(
+					"Custom DocPerm",
+					filters={"role": "Guest"},
+					or_filters={"write": 1, "create": 1, "delete": 1},
+					pluck="parent",
+					distinct=True,
+				)
+			),
+			"hint": "DocTypes signed-out visitors can change",
+			"route": "/desk/custom-docperm",
+		},
+		{
+			"label": "Unused accounts",
+			"value": sum(
+				1
+				for u in users
+				if u.name != "Administrator"
+				and (not u.last_login or getdate(u.last_login) < getdate(stale_before))
+			),
+			"hint": f"No login in {STALE_DAYS} days",
+			"route": "/desk/user",
+		},
+	]
+
+
+def _recovery(scan) -> dict:
+	"""Steps after any suspected breach, with each step's status where Watchtower can see it.
+
+	Progress is measured from the "Flag secrets unchanged since" date in Settings, or from
+	90 days ago when it is not set."""
+	baseline = getdate(get_settings().rotate_if_unchanged_since or add_days(today(), -90))
+	since = frappe.utils.formatdate(baseline, "d MMMM")
+	users = _system_users()
+	admins = [u for u in users if u.name in _admins()]
+	changed = [
+		u for u in admins if u.last_password_reset_date and getdate(u.last_password_reset_date) >= baseline
+	]
+	secrets = frappe.get_all(
+		"Stored Secret", filters={"still_present": 1}, fields=["location", "last_changed", "fieldname"]
+	)
+
+	def rotated(rows):
+		return [r for r in rows if r.last_changed and getdate(r.last_changed) >= baseline]
+
+	enc = [r for r in secrets if (r.fieldname or r.location or "").endswith("encryption_key")]
+	third_party = [
+		r for r in secrets if r not in enc and not (r.fieldname or r.location or "").endswith("db_password")
+	]
+	api_key_users = sum(1 for u in users if u.api_key)
+
+	steps = [
+		{
+			"label": "Change admin passwords",
+			"status": "done" if admins and len(changed) == len(admins) else "todo",
+			"detail": f"{len(changed)} of {len(admins)} admins changed their password since {since}.",
+			"route": "/desk/user",
+		},
+		{
+			"label": "Rotate third-party keys at the provider",
+			"status": "done" if third_party and len(rotated(third_party)) == len(third_party) else "todo",
+			"detail": f"{len(rotated(third_party))} of {len(third_party)} stored keys changed since {since}.",
+			"route": "/watchtower/secrets",
+		},
+		{
+			"label": "Rotate the encryption key",
+			"status": "done" if enc and rotated(enc) else "todo",
+			"detail": "Use Change encryption key in the Frappe Cloud dashboard, then re-enter saved credentials.",
+			"route": "/watchtower/secrets",
+		},
+		{
+			"label": "Remove API keys nobody uses",
+			"status": "review",
+			"detail": f"{api_key_users} user(s) have an API key. Delete any you do not recognise.",
+			"route": "/desk/user",
+		},
+		{
+			"label": "Review the Activity Log",
+			"status": "review",
+			"detail": f"Look for logins and changes you do not recognise since {since}.",
+			"route": "/desk/activity-log",
+		},
+	]
+	done = sum(1 for s in steps if s["status"] == "done")
+	return {"steps": steps, "done": done, "total": len([s for s in steps if s["status"] != "review"])}
+
+
+def _top_ips() -> list[dict]:
+	rows = frappe.db.sql(
+		"""select ip_address, count(*) as attempts, max(creation) as last_seen from `tabActivity Log`
+		where operation = 'Login' and status = 'Failed' and creation >= %s and coalesce(ip_address, '') != ''
+		group by ip_address order by attempts desc limit 5""",
+		add_days(today(), -7),
+		as_dict=True,
+	)
+	return [{"ip": r.ip_address, "attempts": cint(r.attempts), "last_seen": r.last_seen} for r in rows]
+
+
+def _recent_logins() -> list[dict]:
+	rows = frappe.get_all(
+		"Activity Log",
+		filters={"operation": "Login"},
+		fields=["user", "full_name", "ip_address", "status", "creation"],
+		order_by="creation desc",
+		limit=8,
+	)
+	return [
+		{
+			"user": r.full_name or r.user,
+			"ip": r.ip_address,
+			"ok": r.status == "Success",
+			"creation": r.creation,
+		}
+		for r in rows
+	]

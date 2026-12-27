@@ -1,5 +1,7 @@
 """Records Security Alerts and delivers them by email, Slack and Telegram.
 
+Pop-ups and bell notifications are sent from live.py, and attack patterns are spotted in attack.py.
+
 An alert never contains a secret value: only who, what, where and when.
 """
 
@@ -46,6 +48,11 @@ def raise_alert(
 			queue="short",
 			enqueue_after_commit=True,
 		)
+
+	from watchtower import attack, live
+
+	live.notify(alert)
+	attack.check(alert_type)
 	return alert.name
 
 
