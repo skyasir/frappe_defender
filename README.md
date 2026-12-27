@@ -5,46 +5,72 @@
 <h1 align="center">Frappe Watchtower</h1>
 
 <p align="center">
-  Security score, intrusion alerts and secret-rotation tracking for Frappe and ERPNext sites.<br>
-  <em>Built after the <a href="https://docs.frappe.io/cloud/security-incident-2026-12-23">December 2026 Frappe Cloud incident</a>. Spot an attack in minutes, not hours.</em>
+  Live attack detection, a security score and secret-rotation tracking for Frappe and ERPNext sites.<br>
+  <em>Spot an attack in minutes, not hours, and know exactly what to do next.</em>
 </p>
 
-Watchtower runs inside your site, so it works on Frappe Cloud as well as self-hosted benches. It checks how well your site is locked down, alerts you within seconds when something risky changes, and keeps track of which stored secrets are overdue for rotation.
+Watchtower runs inside your site, so it works on Frappe Cloud as well as self-hosted benches. It watches for the moves attackers make once they reach a Frappe site, tells every admin the moment one happens, and keeps a running check on how well the site is locked down.
 
-It was built after the Frappe Cloud security incident of 23 December 2026. On the breached sites, attackers added users, granted admin roles, generated API keys and added Server Scripts, and they guessed weak passwords. Watchtower watches for each of those.
+It started after the [Frappe Cloud incident of 23 December 2026](https://docs.frappe.io/cloud/security-incident-2026-12-23), where attackers added users, granted admin roles, generated API keys and added Server Scripts. It is built to grow with new attacks, not just to replay that one.
 
 ## Features
 
-**Security score.** A scan checks the following and gives a weighted score with a fix-it link for each problem:
+**Live pop-ups.** The moment an alert is raised, every System Manager who is signed in sees it: a pop-up in the desk for High and Critical alerts, a toast for the rest, and an entry in the notification bell. Alerts raised while nobody was signed in are shown on the next page load.
 
-- password policy and lockout
-- 2FA, on the site and on each admin role
-- session length and public signup
-- how many System Managers there are, and whether Administrator is used day to day
-- desk users who have been inactive for 90 days
-- API keys on admin accounts
-- Server Scripts
-- overdue secrets
-- whether alerts have more than one channel
+**Possible attack in progress.** Any one risky change can be routine. Two or more different ones close together are how a takeover looks, so Watchtower raises one Critical alert that lists what happened, minute by minute, and the steps to take now. The window is 60 minutes by default.
 
-It runs daily, and whenever you press **Run Security Scan**.
+**Messages.** Every alert also goes out by email, Slack or Telegram.
 
-**Instant alerts.** You get an email, Slack or Telegram message when:
+**Security score.** A daily scan runs 17 checks and gives a weighted score with a fix-it link for each problem. It covers 2FA, password policy and lockout, session length, signup, admin count, unused accounts, API keys, Server Scripts, Client Scripts, Webhooks, Guest permissions, secret rotation and alert channels.
 
-- a new user is created
-- a privileged role (System Manager by default, or any role you list) is granted
-- an API key or secret is generated
-- a Server Script is created or changed
-- one IP fails to log in too many times in a short window
-- an admin logs in from an IP they never used before
+**Stored secrets.** Watchtower lists every secret saved on the site, from `site_config.json` keys and every encrypted Password field, and shows when each one last changed. Rotation is detected on its own, by comparing salted fingerprints. **The secret values themselves are never stored, shown or sent.**
 
-Every alert is also saved as a **Security Alert** record that your team can mark as checked.
+**Dashboard at `/watchtower`.** A frappe-ui app in Frappe's Espresso design, in light or dark theme. It has:
 
-**Stored secrets.** Watchtower lists every secret saved on the site, from `site_config.json` keys and every encrypted Password field, and shows when each one last changed. Rotation is detected on its own, by comparing salted fingerprints. **The secret values themselves are never stored, shown or sent.** You can set a breach date so every secret not rotated since then is flagged.
+- a live threat status
+- the score, with login and alert trends
+- the attack surface: admins, API keys, scripts, webhooks, other ways to sign in, Guest access, unused accounts
+- a breach checklist
+- password-guessing IPs and recent logins
+- what to fix
 
-**Dashboard at `/watchtower`.** A frappe-ui app in Frappe's Espresso design: the score, KPI cards, a score-over-time chart, a "What to fix" list, and pages for alerts, secrets and settings. A yellow **caution banner** appears while the site is At Risk, has unchecked Critical alerts, or has overdue secrets.
+**Report to Frappe.** On Frappe Cloud sites, every alert has a **Report to Frappe** button. It drafts an incident report with the site, the event, the time, the IP and recent login activity, and never includes secrets. One click copies the report and opens a new ticket on the Frappe support portal with the subject filled in. Nothing is sent until you submit the ticket yourself.
 
-**Report to Frappe.** On Frappe Cloud sites, every alert has a **Report to Frappe** button. It drafts an incident report with the site, the event, the time, the IP and recent login activity, and never includes secrets. One click copies the report and opens a new ticket on the Frappe support portal with the subject filled in. You can email security@frappe.io instead. Nothing is sent until you submit the ticket yourself.
+## Threat coverage
+
+| Attack | What Watchtower watches | Alert |
+|---|---|---|
+| Account takeover | New users, privileged roles granted, API keys generated | New User, Privileged Role, API Key |
+| Password guessing | Many failed logins from one IP | Failed Logins |
+| Password spraying | Failed logins on many accounts at once, from any IPs | Password Spraying |
+| Stolen credentials | An admin logging in from an IP they never used | New IP Login |
+| Session abuse | A user being impersonated | Impersonation |
+| Lowering the defences | 2FA turned off, password policy relaxed, more login attempts, longer sessions, guest uploads, public signup | Settings Weakened |
+| Persistence on the server | Server Scripts created or changed | Server Script |
+| Code in users' browsers | Client Scripts, website JavaScript, Custom HTML Block scripts | Client Script |
+| Data leaving the site | Webhooks to outside hosts, bursts of exports | Integration Change, Data Export |
+| New ways to sign in | OAuth clients, social login keys, LDAP | Integration Change |
+| Open permissions | Guest or All given access to a DocType | Permission Change |
+| Sabotage | Bulk deletions by one user | Mass Deletion |
+| Malicious files | Public HTML, SVG, JavaScript and script files | Risky File |
+| Scripts and AI agents | One user changing documents faster than a person can | Automation Burst |
+| Several of the above together | Two or more different kinds within the window | Possible Attack |
+
+Each detector can be turned off in **Settings**.
+
+### On the roadmap
+
+- **Canary credentials:** a decoy user and API key that nobody should ever use, so any use is an alert.
+- **API abuse:** unusual request rates per API key, and keys used from new IPs.
+- **Known vulnerabilities:** compare installed Frappe and app versions with published security advisories.
+- **App integrity:** spot files changed inside installed apps, and apps installed or updated without a deploy.
+- **Login location:** new countries and impossible travel, with an optional GeoIP database.
+- **More channels:** WhatsApp, Microsoft Teams and generic webhooks.
+- **One-click response:** disable a user, revoke their keys and end their sessions from the alert.
+
+### Adding a detector
+
+Detectors live in `watchtower/detectors/`, one module per attack family. A detector is a small function that takes `(doc, method=None)`, returns early when `skip("<toggle>")` says so, and calls `raise_alert(...)`. Register it in `doc_events` in `hooks.py`. If it should count towards **Possible attack in progress**, add its alert type to `attack.ATTACK_TYPES`. The `burst()` helper counts events per user or IP in a time window.
 
 ## Building the frontend
 
@@ -59,7 +85,7 @@ yarn build     # writes watchtower/public/frontend and watchtower/www/watchtower
 ## Built for Frappe v16
 
 - **v16 navigation:** a module **Sidebar** and a **Dock** entry, an **Apps screen** tile that only System Managers see, and **Awesome Bar** results (type "security", "secret" or "alert").
-- **Background delivery:** alerts are sent from a background job after the commit, so document hooks never commit or wait on a webhook.
+- **Realtime:** pop-ups go out over Frappe's socket when the request commits; messages are sent from a background job, so document hooks never wait on a webhook.
 - **v16 conventions:**
   - typed controllers (`export_python_type_annotations`)
   - `IntegrationTestCase` and `UnitTestCase` tests
@@ -96,9 +122,21 @@ bench --site your-test-site run-tests --app watchtower
 
 Taken on a local test site. The alerts are made-up examples.
 
-**Dashboard:** caution banner, security score, score history, what to fix and recent alerts.
+**Dashboard:** live threat status, score, login and alert trends, attack surface, breach checklist and what to fix.
 
-![Watchtower dashboard](docs/screenshots/dashboard.png)
+![Watchtower dashboard](docs/screenshots/dashboard-light.png)
+
+**Dark theme:** switch from the sidebar.
+
+![Watchtower dashboard, dark theme](docs/screenshots/dashboard-dark.png)
+
+**Desk pop-up:** every signed-in System Manager sees it the moment several risky changes happen together.
+
+![Possible attack pop-up in the desk](docs/screenshots/desk-popup.png)
+
+**Attack alert in Watchtower:** what happened, and Report to Frappe in one click.
+
+![Attack dialog](docs/screenshots/attack-dialog.png)
 
 **Alerts:** every security event, with Report to Frappe and Checked on each one.
 
@@ -112,7 +150,7 @@ Taken on a local test site. The alerts are made-up examples.
 
 ![Secrets](docs/screenshots/secrets.png)
 
-**Settings:** where alerts go and what to watch.
+**Settings:** where alerts go, live pop-ups and which detectors are on.
 
 ![Settings](docs/screenshots/settings.png)
 
