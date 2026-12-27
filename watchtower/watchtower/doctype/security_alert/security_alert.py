@@ -1,0 +1,40 @@
+# Copyright (c) 2026, Yasir Shaikh and contributors
+# For license information, please see license.txt
+
+import frappe
+from frappe.model.document import Document
+
+
+class SecurityAlert(Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		acknowledged: DF.Check
+		alert_type: DF.Literal[
+			"New User", "Privileged Role", "API Key", "Server Script", "Failed Logins", "New IP Login", "Scan"
+		]
+		delivery_log: DF.SmallText | None
+		delivery_status: DF.Literal["Pending", "Sent", "Partly Sent", "Not Sent"]
+		details: DF.SmallText | None
+		ip_address: DF.Data | None
+		reference_doctype: DF.Link | None
+		reference_name: DF.DynamicLink | None
+		reported_on: DF.Datetime | None
+		severity: DF.Literal["Low", "Medium", "High", "Critical"]
+		subject: DF.Data | None
+		user: DF.Link | None
+	# end: auto-generated types
+
+	@staticmethod
+	def clear_old_logs(days: int = 365):
+		"""Used by the log cleanup through `default_log_clearing_doctypes`."""
+		from frappe.query_builder import Interval
+		from frappe.query_builder.functions import Now
+
+		table = frappe.qb.DocType("Security Alert")
+		frappe.db.delete(table, filters=(table.creation < (Now() - Interval(days=days))))

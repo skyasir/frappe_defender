@@ -1,0 +1,43 @@
+import frappe
+from frappe.utils import cint, get_email_addresses
+
+SETTINGS = "Watchtower Settings"
+
+
+def get_settings():
+	return frappe.get_cached_doc(SETTINGS)
+
+
+def is_setup_run() -> bool:
+	"""True while the site is being installed, migrated or patched: no alerts then."""
+	flags = frappe.flags
+	return bool(flags.in_install or flags.in_migrate or flags.in_patch or flags.in_setup_wizard)
+
+
+def split_lines(value: str | None) -> list[str]:
+	return [line.strip() for line in (value or "").replace(",", "\n").splitlines() if line.strip()]
+
+
+def privileged_roles() -> set[str]:
+	roles = set(split_lines(get_settings().privileged_roles))
+	return roles or {"System Manager"}
+
+
+def user_is_privileged(user: str) -> bool:
+	if user == "Administrator":
+		return True
+	return bool(set(frappe.get_roles(user)) & privileged_roles())
+
+
+def system_manager_emails() -> set[str]:
+	users = frappe.get_all(
+		"Has Role",
+		filters={"role": "System Manager", "parenttype": "User"},
+		pluck="parent",
+		distinct=True,
+	)
+	return get_email_addresses(users)
+
+
+def setting_on(fieldname: str) -> bool:
+	return bool(cint(get_settings().get(fieldname)))

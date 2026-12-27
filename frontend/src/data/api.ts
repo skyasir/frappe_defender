@@ -1,0 +1,16 @@
+import { useCall } from 'frappe-ui'
+
+const base = '/api/v2/method/watchtower'
+
+export function useDashboard() {
+  return useCall<any>({ url: `${base}.api.dashboard.get_dashboard`, method: 'GET', cacheKey: 'sg-dashboard' })
+}
+
+export function useAction<T = any>(path: string) {
+  return useCall<T, any>({ url: `${base}.${path}`, method: 'POST', immediate: false })
+}
+
+export const boot = {
+  site: (window as any).site_name || window.location.hostname,
+  user: (window as any).watchtower_user?.full_name || '',
+}
