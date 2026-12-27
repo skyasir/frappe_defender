@@ -101,17 +101,39 @@ yarn build     # writes watchtower/public/frontend and watchtower/www/watchtower
 
 ## Installation
 
+Install the latest release, [v0.1.0](https://github.com/skyasir/watchtower/releases/tag/v0.1.0):
+
 ```bash
 cd ~/frappe-bench
-bench get-app https://github.com/skyasir/watchtower
+bench get-app https://github.com/skyasir/watchtower --branch v0.1.0
 bench --site your-site install-app watchtower
 ```
 
-Then open **Watchtower Settings** and add your alert channels.
+To follow the newest changes instead, leave out `--branch v0.1.0`; that installs `main`.
 
-On Frappe Cloud, add the app to your bench from its GitHub URL, deploy, and install it on the site.
+Then open **Watchtower Settings** and add your alert channels. The first security scan runs in the background as soon as the app is installed, then once a day. To run one again, click **Run scan** on the dashboard at `/watchtower`.
+
+On Frappe Cloud, add the app to your bench from its GitHub URL (use the `v0.1.0` tag or `main`), deploy, and install it on the site.
+
+### Updating
+
+If you installed `main`:
+
+```bash
+bench update --apps watchtower
+```
+
+If you installed a release tag, check out the newer tag (`v0.2.0` below stands for whichever release you want), then migrate and build:
+
+```bash
+cd apps/watchtower && git fetch --tags && git checkout v0.2.0 && cd ../..
+bench --site your-site migrate
+bench build --app watchtower
+```
 
 ## Running the tests
+
+Use a separate test site. On sites with ERPNext, `run-tests` first runs ERPNext's test setup, which creates a test company and other records.
 
 ```bash
 bench --site your-test-site set-config allow_tests true
