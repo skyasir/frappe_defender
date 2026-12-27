@@ -1,0 +1,14 @@
+import { createRouter, createWebHistory } from 'vue-router'
+
+const routes = [
+  { path: '/', name: 'Dashboard', component: () => import('@/pages/Dashboard.vue') },
+  { path: '/alerts', name: 'Alerts', component: () => import('@/pages/Alerts.vue') },
+  { path: '/secrets', name: 'Secrets', component: () => import('@/pages/Secrets.vue') },
+  { path: '/settings', name: 'Settings', component: () => import('@/pages/Settings.vue') },
+  { path: '/:pathMatch(.*)*', redirect: '/' },
+]
+
+export default createRouter({
+  history: createWebHistory('/watchtower'),
+  routes,
+})

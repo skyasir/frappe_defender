@@ -1,0 +1,129 @@
+"""Records Security Alerts and delivers them by email, Slack and Telegram.
+
+An alert never contains a secret value: only who, what, where and when.
+"""
+
+import frappe
+import requests
+from frappe import _
+from frappe.utils import get_url_to_form
+
+from watchtower.utils import get_settings, split_lines, system_manager_emails
+
+SEVERITY_ICON = {"Low": "🔵", "Medium": "🟡", "High": "🟠", "Critical": "🔴"}
+TIMEOUT = 10
+
+
+def raise_alert(
+	alert_type: str,
+	severity: str,
+	subject: str,
+	details: str = "",
+	user: str | None = None,
+	ip_address: str | None = None,
+	reference_doctype: str | None = None,
+	reference_name: str | None = None,
+) -> str:
+	"""Insert a Security Alert and queue its delivery for after the current transaction commits."""
+	alert = frappe.get_doc(
+		{
+			"doctype": "Security Alert",
+			"alert_type": alert_type,
+			"severity": severity,
+			"subject": subject[:240],
+			"details": details,
+			"user": user if user and frappe.db.exists("User", user) else None,
+			"ip_address": ip_address,
+			"reference_doctype": reference_doctype,
+			"reference_name": reference_name,
+		}
+	).insert(ignore_permissions=True)
+
+	if not frappe.in_test:
+		frappe.enqueue(
+			"watchtower.alerts.deliver",
+			alert=alert.name,
+			queue="short",
+			enqueue_after_commit=True,
+		)
+	return alert.name
+
+
+def deliver(alert: str):
+	doc = frappe.get_doc("Security Alert", alert)
+	settings = get_settings()
+	text = _format(doc)
+	results: dict[str, str] = {}
+
+	recipients = split_lines(settings.alert_email_recipients) or sorted(system_manager_emails())
+	if recipients:
+		results["email"] = _try(
+			lambda: frappe.sendmail(
+				recipients=recipients,
+				subject=f"[Watchtower] {doc.severity}: {doc.subject}",
+				message=frappe.utils.escape_html(text).replace("\n", "<br>"),
+				reference_doctype=doc.doctype,
+				reference_name=doc.name,
+			)
+		)
+
+	if slack := settings.get_password("slack_webhook_url", raise_exception=False):
+		results["slack"] = _try(lambda: _post(slack, json={"text": text}))
+
+	token = settings.get_password("telegram_bot_token", raise_exception=False)
+	if token and settings.telegram_chat_id:
+		results["telegram"] = _try(
+			lambda: _post(
+				f"https://api.telegram.org/bot{token}/sendMessage",
+				data={"chat_id": settings.telegram_chat_id, "text": text},
+			)
+		)
+
+	sent = [k for k, v in results.items() if v == "ok"]
+	if not results:
+		status = "Not Sent"
+	elif len(sent) == len(results):
+		status = "Sent"
+	elif sent:
+		status = "Partly Sent"
+	else:
+		status = "Not Sent"
+
+	log = "\n".join(f"{k}: {v}" for k, v in results.items()) or "No alert channel is set up."
+	doc.db_set({"delivery_status": status, "delivery_log": log}, update_modified=False)
+
+
+def _format(doc) -> str:
+	site = frappe.local.site
+	lines = [
+		f"{SEVERITY_ICON.get(doc.severity, '')} {doc.severity} security alert on {site}",
+		doc.subject,
+	]
+	if doc.user:
+		lines.append(f"User: {frappe.utils.get_user_display_id(doc.user)}")
+	if doc.ip_address:
+		lines.append(f"IP: {doc.ip_address}")
+	if doc.details:
+		lines.append(doc.details)
+	lines.append(get_url_to_form(doc.doctype, doc.name))
+	return "\n".join(lines)
+
+
+def _post(url: str, **kwargs):
+	response = requests.post(url, timeout=TIMEOUT, **kwargs)
+	response.raise_for_status()
+
+
+def _try(fn) -> str:
+	try:
+		fn()
+		return "ok"
+	except Exception as e:
+		# Log the error type only, never the traceback: a webhook error can echo its URL,
+		# and the URL is itself a secret.
+		frappe.log_error(
+			title="Watchtower alert delivery failed",
+			message=type(e).__name__,
+			reference_doctype="Security Alert",
+		)
+		return f"failed ({type(e).__name__})"

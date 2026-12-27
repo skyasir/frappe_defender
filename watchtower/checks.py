@@ -1,0 +1,356 @@
+"""The security checks behind the Watchtower score.
+
+Each check returns a Result. Checks only read settings and counts; none of them read or
+show a secret value.
+"""
+
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+
+import frappe
+from frappe.utils import add_days, cint, now_datetime
+
+WEIGHT = {"Low": 1, "Medium": 2, "High": 3, "Critical": 5}
+CREDIT = {"Pass": 1.0, "Warn": 0.5, "Fail": 0.0}
+
+
+@dataclass
+class Result:
+	check: str
+	category: str
+	status: str  # Pass / Warn / Fail
+	severity: str  # Low / Medium / High / Critical
+	detail: str
+	how_to_fix: str = ""
+	fix_route: str = ""
+
+	def as_row(self) -> dict:
+		return asdict(self)
+
+
+CHECKS: list[Callable[[], Result]] = []
+
+
+def check(fn: Callable[[], Result]) -> Callable[[], Result]:
+	CHECKS.append(fn)
+	return fn
+
+
+def sys_setting(fieldname: str):
+	return frappe.db.get_single_value("System Settings", fieldname)
+
+
+SYSTEM_SETTINGS = "/desk/system-settings"
+
+
+# ------------------------------------------------------------------ Login
+
+
+@check
+def password_policy() -> Result:
+	enabled = cint(sys_setting("enable_password_policy"))
+	score = cint(sys_setting("minimum_password_score"))
+	ok = enabled and score >= 3
+	return Result(
+		"Strong password policy",
+		"Login",
+		"Pass" if ok else ("Warn" if enabled else "Fail"),
+		"High",
+		f"Password policy {'on' if enabled else 'off'}, minimum score {score} of 4.",
+		"System Settings → Password: turn on Enable Password Policy and set Minimum Password Score to 3 or 4.",
+		SYSTEM_SETTINGS,
+	)
+
+
+@check
+def login_lockout() -> Result:
+	attempts = cint(sys_setting("allow_consecutive_login_attempts"))
+	lock_for = cint(sys_setting("allow_login_after_fail"))
+	ok = 0 < attempts <= 5 and lock_for >= 300
+	return Result(
+		"Lock out password guessing",
+		"Login",
+		"Pass" if ok else "Fail",
+		"High",
+		f"{attempts or 'Unlimited'} attempts allowed, then locked for {lock_for} seconds.",
+		"Set Allow Consecutive Login Attempts to 3 to 5 and Allow Login After Fail to 600 seconds or more.",
+		SYSTEM_SETTINGS,
+	)
+
+
+@check
+def two_factor_enabled() -> Result:
+	enabled = cint(sys_setting("enable_two_factor_auth"))
+	method = sys_setting("two_factor_method") or ""
+	return Result(
+		"Two-factor authentication",
+		"Login",
+		"Pass" if enabled else "Fail",
+		"Critical",
+		f"2FA is {'on (' + method + ')' if enabled else 'off'}.",
+		"System Settings → Login: turn on Enable Two Factor Auth, preferably with the OTP App method.",
+		SYSTEM_SETTINGS,
+	)
+
+
+@check
+def two_factor_on_admin_roles() -> Result:
+	from watchtower.utils import privileged_roles
+
+	roles = sorted(privileged_roles())
+	missing = [
+		r
+		for r in roles
+		if frappe.db.exists("Role", r) and not frappe.db.get_value("Role", r, "two_factor_auth")
+	]
+	return Result(
+		"2FA required for admin roles",
+		"Login",
+		"Fail" if missing else "Pass",
+		"Critical",
+		f"Not required for: {', '.join(missing)}." if missing else f"Required for {', '.join(roles)}.",
+		"Open each Role and tick Two Factor Authentication.",
+		f"/desk/role/{missing[0]}" if missing else "",
+	)
+
+
+@check
+def session_expiry() -> Result:
+	value = sys_setting("session_expiry") or "170:00"
+	try:
+		hours, _, minutes = str(value).partition(":")
+		hours, minutes = int(hours), int(minutes or 0)
+	except ValueError:
+		hours, minutes = 999, 0
+	length = f"{hours} hours" + (f" {minutes} minutes" if minutes else "")
+	return Result(
+		"Short sessions",
+		"Login",
+		"Pass" if (hours, minutes) <= (24, 0) else "Warn",
+		"Medium",
+		f"Idle sessions stay logged in for {length}.",
+		"Set Session Expiry to 12:00 or less so stolen sessions die quickly.",
+		SYSTEM_SETTINGS,
+	)
+
+
+# ------------------------------------------------------------------ Users
+
+
+@check
+def signup_disabled() -> Result:
+	disabled = cint(frappe.db.get_single_value("Website Settings", "disable_signup"))
+	return Result(
+		"Public signup off",
+		"Users",
+		"Pass" if disabled else "Warn",
+		"Medium",
+		"Anyone can create an account on the website." if not disabled else "Signup is off.",
+		"Website Settings → turn on Disable Signup, unless you run a portal that needs it.",
+		"/desk/website-settings",
+	)
+
+
+@check
+def administrator_login_used() -> Result:
+	since = add_days(now_datetime(), -30)
+	count = frappe.db.count(
+		"Activity Log",
+		{"user": "Administrator", "operation": "Login", "status": "Success", "creation": (">=", since)},
+	)
+	return Result(
+		"Administrator not used day to day",
+		"Users",
+		"Warn" if count else "Pass",
+		"Medium",
+		f"Administrator logged in {count} times in the last 30 days.",
+		"Give each person a named account with only the roles they need, and keep Administrator for emergencies.",
+		"/desk/activity-log?user=Administrator",
+	)
+
+
+@check
+def system_manager_count() -> Result:
+	users = frappe.get_all(
+		"Has Role",
+		filters={"role": "System Manager", "parenttype": "User", "parent": ("not in", ["Administrator"])},
+		pluck="parent",
+		distinct=True,
+	)
+	enabled = frappe.get_all("User", filters={"name": ("in", users or [""]), "enabled": 1}, pluck="name")
+	n = len(enabled)
+	return Result(
+		"Few System Managers",
+		"Users",
+		"Pass" if n <= 3 else "Warn",
+		"High",
+		f"{n} enabled users have System Manager.",
+		"Remove System Manager from anyone who does not run the site. Fewer admins means fewer accounts to steal.",
+		"/desk/user?role=System Manager",
+	)
+
+
+@check
+def stale_users() -> Result:
+	cutoff = add_days(now_datetime(), -90)
+	stale = frappe.get_all(
+		"User",
+		filters={
+			"enabled": 1,
+			"user_type": "System User",
+			"name": ("not in", frappe.STANDARD_USERS),
+			"last_active": ("<", cutoff),
+		},
+		pluck="name",
+	)
+	return Result(
+		"No forgotten desk users",
+		"Users",
+		"Warn" if stale else "Pass",
+		"Medium",
+		f"{len(stale)} desk users have not been active for 90 days."
+		if stale
+		else "All desk users are active.",
+		"Disable users who left or no longer need access.",
+		"/desk/user?enabled=1&user_type=System User",
+	)
+
+
+# ------------------------------------------------------------------ Access
+
+
+@check
+def administrator_api_key() -> Result:
+	has_key = bool(frappe.db.get_value("User", "Administrator", "api_key"))
+	return Result(
+		"No API key on Administrator",
+		"Access",
+		"Fail" if has_key else "Pass",
+		"Critical",
+		"Administrator has an API key." if has_key else "Administrator has no API key.",
+		"Create a separate integration user with only the roles it needs, give it the key, "
+		"and remove the key from Administrator.",
+		"/desk/user/Administrator",
+	)
+
+
+@check
+def api_keys_on_admins() -> Result:
+	from watchtower.utils import user_is_privileged
+
+	users = frappe.get_all(
+		"User",
+		filters={"api_key": ("is", "set"), "enabled": 1, "name": ("!=", "Administrator")},
+		pluck="name",
+	)
+	privileged = [u for u in users if user_is_privileged(u)]
+	return Result(
+		"API keys only on limited users",
+		"Access",
+		"Warn" if privileged else "Pass",
+		"High",
+		f"{len(users)} users have API keys; {len(privileged)} of them are admins.",
+		"Integrations should use their own user with the fewest roles, never an admin account.",
+		"/desk/user?api_key=%5B%22is%22%2C%22set%22%5D",
+	)
+
+
+@check
+def server_scripts() -> Result:
+	try:
+		from frappe.utils.safe_exec import is_safe_exec_enabled
+
+		enabled = is_safe_exec_enabled()
+	except ImportError:
+		enabled = bool(cint(frappe.conf.get("server_script_enabled")))
+	active = frappe.db.count("Server Script", {"disabled": 0}) if enabled else 0
+	api = frappe.db.count("Server Script", {"disabled": 0, "script_type": "API"}) if enabled else 0
+	return Result(
+		"Server Scripts kept to a minimum",
+		"Access",
+		"Pass" if not enabled else ("Warn" if active else "Pass"),
+		"High",
+		f"Server Scripts are {'on' if enabled else 'off'}; {active} active, {api} exposed as API."
+		if enabled
+		else "Server Scripts are off.",
+		"Turn off server_script_enabled if you do not use them, and review every active script.",
+		"/desk/server-script?disabled=0",
+	)
+
+
+# ------------------------------------------------------------------ Secrets
+
+
+@check
+def secret_rotation() -> Result:
+	rows = frappe.get_all("Stored Secret", filters={"still_present": 1}, fields=["status"])
+	due = sum(1 for r in rows if r.status == "Rotate Now")
+	soon = sum(1 for r in rows if r.status in ("Rotate Soon", "Not Tracked Yet"))
+	return Result(
+		"Secrets rotated on time",
+		"Secrets",
+		"Fail" if due else ("Warn" if soon else "Pass"),
+		"High",
+		f"{len(rows)} stored secrets: {due} overdue, {soon} due soon or not tracked yet.",
+		"Rotate each secret at its provider (not just in Frappe), then save the new value here.",
+		"/desk/stored-secret?status=Rotate Now",
+	)
+
+
+# ------------------------------------------------------------------ Monitoring
+
+
+@check
+def alert_channel() -> Result:
+	from watchtower.utils import get_settings
+
+	s = get_settings()
+	channels = [
+		name
+		for name, on in (
+			("email", True),
+			("Slack", s.get_password("slack_webhook_url", raise_exception=False)),
+			("Telegram", s.get_password("telegram_bot_token", raise_exception=False) and s.telegram_chat_id),
+		)
+		if on
+	]
+	return Result(
+		"Alerts reach a phone",
+		"Monitoring",
+		"Pass" if len(channels) > 1 else "Warn",
+		"Medium",
+		f"Alerts go to: {', '.join(channels)}.",
+		"Add a Slack or Telegram channel. The December 2026 attack took 8 hours to stop; email alone is slow.",
+		"/desk/watchtower-settings",
+	)
+
+
+# ------------------------------------------------------------------ Scoring
+
+
+def run_all() -> list[Result]:
+	results = []
+	for fn in CHECKS:
+		try:
+			results.append(fn())
+		except Exception:
+			frappe.log_error(f"Watchtower check failed: {fn.__name__}")
+			results.append(Result(fn.__name__, "Monitoring", "Warn", "Low", "This check could not run."))
+	return results
+
+
+def score(results: list[Result]) -> int:
+	total = sum(WEIGHT[r.severity] for r in results)
+	if not total:
+		return 100
+	earned = sum(WEIGHT[r.severity] * CREDIT[r.status] for r in results)
+	return round(100 * earned / total)
+
+
+def rating(results: list[Result], value: int) -> str:
+	critical_fail = any(r.status == "Fail" and r.severity == "Critical" for r in results)
+	if critical_fail or value < 60:
+		return "At Risk"
+	if value < 85:
+		return "Needs Attention"
+	return "Good"
