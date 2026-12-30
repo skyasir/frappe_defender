@@ -9,7 +9,14 @@
       <div class="flex flex-wrap justify-end gap-2">
         <Button label="Mark as checked" icon-left="lucide-check" :loading="ack.loading" @click="acknowledge" />
         <Button v-if="reportable" label="Report to Frappe" icon-left="lucide-life-buoy" @click="emit('report', alert.name)" />
-        <Button label="See all alerts" variant="solid" theme="red" icon-left="lucide-bell-ring" :route="{ name: 'Alerts' }" @click="open = false" />
+        <Button
+          label="See what happened"
+          variant="solid"
+          theme="red"
+          icon-left="lucide-siren"
+          :route="{ name: 'Alert', params: { name: alert.name } }"
+          @click="open = false"
+        />
       </div>
     </template>
   </Dialog>

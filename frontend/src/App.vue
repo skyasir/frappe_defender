@@ -11,7 +11,18 @@
             :route="{ name: 'Alerts' }"
             :suffix="openAlerts ? String(openAlerts) : undefined"
           />
-          <SidebarItem label="Secrets" icon="lucide-key-round" :route="{ name: 'Secrets' }" />
+          <SidebarItem
+            label="What to fix"
+            icon="lucide-list-checks"
+            :route="{ name: 'Checks' }"
+            :suffix="toFix ? String(toFix) : undefined"
+          />
+          <SidebarItem
+            label="Secrets"
+            icon="lucide-key-round"
+            :route="{ name: 'Secrets' }"
+            :suffix="toRotate ? String(toRotate) : undefined"
+          />
           <SidebarItem label="Settings" icon="lucide-settings" :route="{ name: 'Settings' }" />
           <div class="flex-1" />
           <SidebarItem
@@ -50,6 +61,8 @@ const { resolvedColorScheme, toggleColorScheme } = useColorScheme()
 const dashboard = useDashboard()
 provide('dashboard', dashboard)
 const openAlerts = computed(() => dashboard.data?.alerts?.open || 0)
+const toFix = computed(() => (dashboard.data?.scan?.items || []).filter((i: any) => i.status !== 'Pass').length)
+const toRotate = computed(() => dashboard.data?.secrets?.rotate_now || 0)
 
 // Report to Frappe can be opened from any page.
 const reportOpen = ref(false)
