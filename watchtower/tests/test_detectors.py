@@ -239,7 +239,9 @@ class TestData(DetectorTestCase):
 			for _ in range(3):
 				data.version_after_insert(version)  # no request: background job
 			self.assertEqual(alerts(), [])
-			with patch.object(frappe.local, "request", object(), create=True):
+			# A stand-in web request: the live pop-up builds links from its host.
+			request = frappe._dict(host="localhost", headers={})
+			with patch.object(frappe.local, "request", request, create=True):
 				for _ in range(3):
 					data.version_after_insert(version)
 		self.assertEqual(len(alerts("Automation Burst")), 1)

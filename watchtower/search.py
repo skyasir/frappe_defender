@@ -21,7 +21,7 @@ ENTRIES = (
 		["List", "Stored Secret"],
 	),
 	(
-		"watchtower settings webhook slack telegram",
+		"watchtower settings webhook raven telegram",
 		"Watchtower Settings",
 		"Alert channels and rules",
 		["Form", "Watchtower Settings"],

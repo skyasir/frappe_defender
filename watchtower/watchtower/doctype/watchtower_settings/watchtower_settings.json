@@ -7,7 +7,8 @@
  "field_order": [
   "alerts_section",
   "alert_email_recipients",
-  "slack_webhook_url",
+  "raven_bot",
+  "raven_channel",
   "column_break_chan",
   "telegram_bot_token",
   "telegram_chat_id",
@@ -52,10 +53,16 @@
    "label": "Email Recipients"
   },
   {
-   "fieldname": "slack_webhook_url",
-   "fieldtype": "Password",
-   "label": "Slack Webhook URL",
-   "length": 500
+   "description": "The Raven bot that posts alerts. Create one in Raven under Bots. Needs the Raven app on this site.",
+   "fieldname": "raven_bot",
+   "fieldtype": "Data",
+   "label": "Raven Bot"
+  },
+  {
+   "description": "The Raven channel to post alerts in: its ID or its name.",
+   "fieldname": "raven_channel",
+   "fieldtype": "Data",
+   "label": "Raven Channel"
   },
   {
    "fieldname": "column_break_chan",
@@ -245,7 +252,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-28 03:00:00.000000",
+ "modified": "2026-12-30 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Watchtower",
  "name": "Watchtower Settings",
