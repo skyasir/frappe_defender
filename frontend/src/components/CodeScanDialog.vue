@@ -38,17 +38,6 @@ methods it has and what it found. Files come over the realtime socket; the reply
 
       <div v-if="finished && result" class="flex flex-col gap-3 rounded-5 bg-surface-gray-2 px-4 py-3">
         <p class="text-base text-ink-gray-8">{{ summary }}</p>
-        <ul v-if="result.guidelines?.length" class="grid gap-x-4 gap-y-1 sm:grid-cols-2">
-          <li v-for="g in result.guidelines" :key="g.id" class="flex items-center gap-2 text-sm">
-            <span
-              class="size-3.5 shrink-0"
-              :class="!g.open ? 'lucide-circle-check text-ink-green-5' : g.serious ? 'lucide-circle-x text-ink-red-5' : 'lucide-circle-alert text-ink-amber-5'"
-              aria-hidden="true"
-            />
-            <span class="min-w-0 flex-1 truncate text-ink-gray-8">{{ g.title }}</span>
-            <span class="shrink-0 text-ink-gray-5">{{ g.open ? g.open : '✓' }}</span>
-          </li>
-        </ul>
       </div>
       <ErrorMessage v-if="error" :message="error" />
     </div>
