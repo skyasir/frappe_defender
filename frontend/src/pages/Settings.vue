@@ -113,6 +113,7 @@ const toggles = [
   { field: 'alert_on_data_exfiltration', label: 'Bulk exports or bulk deletions' },
   { field: 'alert_on_risky_files', label: 'Public HTML, SVG, JavaScript or script files uploaded' },
   { field: 'alert_on_automation_burst', label: 'One user changing documents faster than a person can' },
+  { field: 'alert_on_injection', label: 'Injection attempts on custom app methods (SQL, Python code, path tricks)' },
 ].map((t) => ({ ...t, description: '' }))
 const allToggles = [...toggles, { field: 'show_desk_popups', label: '', description: '' }, { field: 'code_scan_frappe_apps', label: '', description: '' }]
 

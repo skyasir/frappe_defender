@@ -32,6 +32,9 @@ class SecurityAlert(Document):
 			"Mass Deletion",
 			"Risky File",
 			"Automation Burst",
+			"App Code",
+			"Injection Attempt",
+			"Blocked Call",
 			"Possible Attack",
 			"Scan",
 		]

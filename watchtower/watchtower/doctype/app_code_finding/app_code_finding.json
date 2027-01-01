@@ -13,6 +13,8 @@
   "path",
   "line",
   "function",
+  "reach",
+  "method",
   "code_section",
   "snippet",
   "detail",
@@ -38,7 +40,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Rule",
-   "options": "sql-injection\nguest-api\nmissing-permission-check\ncode-from-input\nmass-assignment\nssrf\nhardcoded-secret",
+   "options": "sql-injection\nraw-sql-in-api\nraw-sql\nguest-api\nmissing-type-hints\nmissing-permission-check\ncode-from-input\nmass-assignment\nssrf\nhardcoded-secret",
    "read_only": 1,
    "reqd": 1
   },
@@ -84,6 +86,21 @@
    "fieldtype": "Data",
    "label": "Function",
    "read_only": 1
+  },
+  {
+   "fieldname": "reach",
+   "fieldtype": "Select",
+   "label": "Who can reach it",
+   "options": "none\ninternet\nsigned-in\nreaders",
+   "default": "none",
+   "read_only": 1
+  },
+  {
+   "fieldname": "method",
+   "fieldtype": "Data",
+   "label": "Method path",
+   "read_only": 1,
+   "description": "Called at /api/method/<path>. Empty for document methods and plain functions."
   },
   {
    "fieldname": "code_section",
@@ -138,7 +155,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2027-01-01 12:00:00.000000",
+ "modified": "2027-01-02 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Watchtower",
  "name": "App Code Finding",

@@ -252,7 +252,11 @@ const guide = computed(() => {
       text:
         alert.value?.alert_type === 'App Code'
           ? 'New code on this site has patterns that often turn into security holes. Look at each one before someone else finds it.'
-          : many
+          : alert.value?.alert_type === 'Injection Attempt'
+            ? 'Someone sent attack input to one of your custom app methods. Watchtower logged it but did not stop it. If the method has an open finding, block it now.'
+            : alert.value?.alert_type === 'Blocked Call'
+              ? 'Someone called a method you blocked, and Watchtower refused it. They know about the hole: deploy the fix soon.'
+              : many
             ? `Someone made ${changes.value.length} risky changes in a short time. Start here, then look at what they touched.`
             : 'Watchtower caught a risky change. Check whether it was you or someone you trust.',
     },
@@ -417,6 +421,18 @@ const actions = computed<Action[]>(() => {
         const text = rest.join(' ').replace(/\)\.?$/, '').trim()
         return withLive({ title: title.replace(/\.$/, ''), text: text ? text[0].toUpperCase() + text.slice(1) : undefined, ...place })
       })
+  }
+  if (a.alert_type === 'Injection Attempt' || a.alert_type === 'Blocked Call') {
+    const finding = a.reference_doctype === 'App Code Finding' ? `/watchtower/code/${encodeURIComponent(a.reference_name)}` : '/watchtower/code'
+    const blocked = a.alert_type === 'Blocked Call'
+    return [
+      blocked
+        ? { title: 'Deploy the fix, then unblock the method', text: 'The finding shows the line and the change to make.', icon: 'lucide-wrench', href: finding, hrefLabel: 'Open the finding' }
+        : { title: 'Block the method until it is fixed', text: 'Calls get 403 and raise an alert. Anything on the site that uses the method stops too.', icon: 'lucide-shield-ban', href: finding, hrefLabel: 'Open the finding' },
+      { title: 'Block the IP at your firewall or CDN', text: a.ip_address ? `IP ${a.ip_address}` : 'Frappe cannot block an IP for the whole site.', icon: 'lucide-ban' },
+      { title: 'Check whether the attack got through', text: 'Look for new users, API keys and changed records since the first attempt.', icon: 'lucide-search', href: '/watchtower/alerts', hrefLabel: 'Recent alerts' },
+      ...(!blocked ? [{ title: 'Fix the code and deploy', text: 'The next scan marks the finding Fixed.', icon: 'lucide-rocket' }] : []),
+    ]
   }
   if (a.alert_type === 'App Code') {
     return [

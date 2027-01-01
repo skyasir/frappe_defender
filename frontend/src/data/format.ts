@@ -43,6 +43,8 @@ export const alertIcon: Record<string, string> = {
   'Risky File': 'lucide-file-warning',
   'Automation Burst': 'lucide-zap',
   'App Code': 'lucide-file-code',
+  'Injection Attempt': 'lucide-syringe',
+  'Blocked Call': 'lucide-shield-ban',
   'Possible Attack': 'lucide-siren',
   Scan: 'lucide-scan-line',
 }
@@ -102,3 +104,12 @@ export function parseDetails(details?: string) {
   out.summary = summary.join('\n')
   return out
 }
+
+// Who can call a finding's method, from the code scan.
+export const reachInfo: Record<string, { label: string; short: string; note: string; icon: string; tone: 'red' | 'amber' | 'gray' }> = {
+  internet: { label: 'Anyone on the internet', short: 'Internet', note: 'No account needed. Bots probe open methods like this within hours.', icon: 'lucide-globe', tone: 'red' },
+  'signed-in': { label: 'Any signed-in user', short: 'Signed-in users', note: 'Website users and portal customers included, not only staff.', icon: 'lucide-users', tone: 'amber' },
+  readers: { label: 'Anyone who can read the document', short: 'Document readers', note: 'Frappe checks read permission on the document before running it.', icon: 'lucide-file-lock', tone: 'gray' },
+  none: { label: 'Not an API method', short: 'Internal', note: 'Only code that calls it reaches it. Check where its input comes from.', icon: 'lucide-lock', tone: 'gray' },
+}
+export const toneText = { red: 'text-ink-red-6', amber: 'text-ink-amber-6', gray: 'text-ink-gray-8' }

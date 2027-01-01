@@ -1,6 +1,8 @@
 """Server API for the /watchtower frappe-ui app. Every method is for System Managers only."""
 
 import frappe
+from frappe.query_builder import Order
+from frappe.query_builder.functions import Coalesce, Count, Date, Max
 from frappe.utils import add_days, add_to_date, cint, get_user_display_id, getdate, now_datetime, today
 
 from watchtower.api.report import on_frappe_cloud
@@ -31,6 +33,7 @@ SETTING_FIELDS = (
 	"alert_on_data_exfiltration",
 	"alert_on_risky_files",
 	"alert_on_automation_burst",
+	"alert_on_injection",
 	"rotation_days",
 	"rotate_if_unchanged_since",
 	"code_scan_frappe_apps",
@@ -247,22 +250,28 @@ def _activity() -> dict:
 	"""Logins and alerts per day for the last two weeks."""
 	days = _days()
 	logins = {d: {"date": d, "Successful": 0, "Failed": 0} for d in days}
-	for row in frappe.db.sql(
-		"""select date(creation) as day, status, count(*) as n from `tabActivity Log`
-		where operation = 'Login' and creation >= %s group by date(creation), status""",
-		days[0],
-		as_dict=True,
+	log = frappe.qb.DocType("Activity Log")
+	day = Date(log.creation)
+	for row in (
+		frappe.qb.from_(log)
+		.select(day.as_("day"), log.status, Count("*").as_("n"))
+		.where((log.operation == "Login") & (log.creation >= days[0]))
+		.groupby(day, log.status)
+		.run(as_dict=True)
 	):
 		bucket = logins.get(str(row.day))
 		if bucket is not None:
 			bucket["Successful" if row.status == "Success" else "Failed"] += cint(row.n)
 
 	alerts = {d: {"date": d, "Critical": 0, "High": 0, "Medium": 0, "Low": 0} for d in days}
-	for row in frappe.db.sql(
-		"""select date(creation) as day, severity, count(*) as n from `tabSecurity Alert`
-		where creation >= %s group by date(creation), severity""",
-		days[0],
-		as_dict=True,
+	alert = frappe.qb.DocType("Security Alert")
+	day = Date(alert.creation)
+	for row in (
+		frappe.qb.from_(alert)
+		.select(day.as_("day"), alert.severity, Count("*").as_("n"))
+		.where(alert.creation >= days[0])
+		.groupby(day, alert.severity)
+		.run(as_dict=True)
 	):
 		bucket = alerts.get(str(row.day))
 		if bucket is not None and row.severity in bucket:
@@ -431,12 +440,21 @@ def _recovery(scan) -> dict:
 
 
 def _top_ips() -> list[dict]:
-	rows = frappe.db.sql(
-		"""select ip_address, count(*) as attempts, max(creation) as last_seen from `tabActivity Log`
-		where operation = 'Login' and status = 'Failed' and creation >= %s and coalesce(ip_address, '') != ''
-		group by ip_address order by attempts desc limit 5""",
-		add_days(today(), -7),
-		as_dict=True,
+	log = frappe.qb.DocType("Activity Log")
+	attempts = Count("*")
+	rows = (
+		frappe.qb.from_(log)
+		.select(log.ip_address, attempts.as_("attempts"), Max(log.creation).as_("last_seen"))
+		.where(
+			(log.operation == "Login")
+			& (log.status == "Failed")
+			& (log.creation >= add_days(today(), -7))
+			& (Coalesce(log.ip_address, "") != "")
+		)
+		.groupby(log.ip_address)
+		.orderby(attempts, order=Order.desc)
+		.limit(5)
+		.run(as_dict=True)
 	)
 	return [{"ip": r.ip_address, "attempts": cint(r.attempts), "last_seen": r.last_seen} for r in rows]
 

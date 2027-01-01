@@ -24,6 +24,7 @@ class WatchtowerSettings(Document):
 		alert_on_data_exfiltration: DF.Check
 		alert_on_failed_logins: DF.Check
 		alert_on_impersonation: DF.Check
+		alert_on_injection: DF.Check
 		alert_on_integrations: DF.Check
 		alert_on_new_ip_login: DF.Check
 		alert_on_new_user: DF.Check
