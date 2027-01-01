@@ -33,7 +33,13 @@ It started after the [Frappe Cloud incident of 23 December 2026](https://docs.fr
 - password-guessing IPs and recent logins
 - security checks, worst first
 
-**Alert page.** Each alert walks you through what happened, every change made, and a Respond checklist. Steps the scan can measure (admins who changed their password, keys rotated, API keys left) show their progress and tick themselves.
+Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> to jump to any page. Theme, Settings, Back to Desk and Log out are in the profile menu.
+
+**Alert page.** Each alert walks you through three steps: what happened, every change made, then respond. **Undo their changes** lists the attacker's changes, each with one button: disable the user, remove the role, revoke the API key, disable the webhook or script. **Undo all** does them together. Nothing is deleted, so a mistake can be put back from Desk. Below that is the rest of the checklist. Steps the scan can measure (admins who changed their password, keys rotated) show their progress and tick themselves. Ticks, an incident status (Open, Investigating, Resolved) and an **incident log** of who did what are kept with the alert, so the whole team sees the same page.
+
+**Access.** Everyone who can sign in to Desk, with their roles, 2FA, API key and last login. People who were made, given an admin role or an API key in the last week are flagged first, with a **Disable** button that also signs them out. **Require 2FA for admins** turns on two-factor login for every admin role.
+
+**Live scan.** **Run scan** opens a view of the scan as it runs on the server: each check appears with its result the moment it finishes, then the new score and how it moved since the last scan.
 
 **Report to Frappe.** On Frappe Cloud sites, every alert has a **Report to Frappe** button. It drafts an incident report with the site, the event, the time, the IP and recent login activity, and never includes secrets. One click copies the report and opens a new ticket on the Frappe support portal with the subject filled in. Nothing is sent until you submit the ticket yourself.
 
@@ -67,7 +73,6 @@ Each detector can be turned off in **Settings**.
 - **App integrity:** spot files changed inside installed apps, and apps installed or updated without a deploy.
 - **Login location:** new countries and impossible travel, with an optional GeoIP database.
 - **More channels:** WhatsApp, Microsoft Teams and generic webhooks.
-- **One-click response:** disable a user, revoke their keys and end their sessions from the alert.
 
 ### Adding a detector
 
@@ -86,7 +91,7 @@ yarn build     # writes watchtower/public/frontend and watchtower/www/watchtower
 ## Built for Frappe v16
 
 - **v16 navigation:** a module **Sidebar** and a **Dock** entry, an **Apps screen** tile that only System Managers see, and **Awesome Bar** results (type "security", "secret" or "alert").
-- **Realtime:** pop-ups go out over Frappe's socket when the request commits; messages are sent from a background job, so document hooks never wait on a webhook.
+- **Realtime:** pop-ups go out over Frappe's socket when the request commits, and the live scan streams each check over the same socket; messages are sent from a background job, so document hooks never wait on a webhook.
 - **v16 conventions:**
   - typed controllers (`export_python_type_annotations`)
   - `IntegrationTestCase` and `UnitTestCase` tests
@@ -149,7 +154,7 @@ Taken on a local test site. The alerts are made-up examples.
 
 ![Watchtower dashboard](docs/screenshots/dashboard-light.png)
 
-**Dark theme:** switch from the sidebar.
+**Dark theme:** switch from the profile menu.
 
 ![Watchtower dashboard, dark theme](docs/screenshots/dashboard-dark.png)
 
@@ -161,9 +166,17 @@ Taken on a local test site. The alerts are made-up examples.
 
 ![Attack dialog](docs/screenshots/attack-dialog.png)
 
-**Alert page:** three steps, one at a time: what happened, investigate every change, then respond with a checklist that links to the right place and tracks progress.
+**Alert page:** three steps, one at a time: what happened, investigate every change, then respond. Undo each change with one click, tick off the rest, and keep a log of who did what.
 
 ![Alert page](docs/screenshots/attack-page.png)
+
+**Live scan:** each check appears as the server finishes it, then the new score.
+
+![Live scan](docs/screenshots/scan.png)
+
+**Access:** who can sign in, flagged first, with 2FA, API keys and last login.
+
+![Access](docs/screenshots/access.png)
 
 **Alerts:** every security event, filtered by open or checked, severity or search. Open one to see its page.
 
