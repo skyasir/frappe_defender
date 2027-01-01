@@ -3,7 +3,7 @@
     <PageHeaderTitle title="Security checks" />
     <div class="flex items-center gap-2">
       <span v-if="scan" class="text-sm text-ink-gray-5 max-sm:hidden">Score {{ scan.score }}%, {{ scan.rating }}</span>
-      <Button label="Run scan" variant="solid" icon-left="lucide-scan-line" :loading="runScan.loading" @click="rescan" />
+      <Button label="Run scan" variant="solid" icon-left="lucide-scan-line" @click="startScan" />
     </div>
   </PageHeader>
 
@@ -19,10 +19,10 @@
     <div v-if="dashboard.loading && !scan" class="flex justify-center py-16">
       <LoadingIndicator class="size-6 text-ink-gray-5" />
     </div>
-    <div v-else-if="!scan" class="rounded-xl border border-outline-gray-2 p-10 text-center text-base text-ink-gray-6">
+    <div v-else-if="!scan" class="rounded-7 border border-outline-gray-2 p-10 text-center text-base text-ink-gray-6">
       No scan yet. Press Run scan to check this site.
     </div>
-    <div v-else-if="!rows.length" class="flex flex-col items-center gap-2 rounded-xl border border-outline-gray-2 p-10 text-center">
+    <div v-else-if="!rows.length" class="flex flex-col items-center gap-2 rounded-7 border border-outline-gray-2 p-10 text-center">
       <span class="lucide-shield-check size-6 text-ink-green-5" aria-hidden="true" />
       <p class="text-base text-ink-gray-7">{{ tab === 'todo' && !query ? 'Every check passes. Nothing to fix.' : 'No checks match.' }}</p>
     </div>
@@ -35,9 +35,8 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button, FormControl, LoadingIndicator, PageHeader, PageHeaderTitle, TabButtons, toast } from 'frappe-ui'
+import { Button, FormControl, LoadingIndicator, PageHeader, PageHeaderTitle, TabButtons } from 'frappe-ui'
 import FixItem from '@/components/FixItem.vue'
-import { useAction } from '@/data/api'
 
 const dashboard: any = inject('dashboard')
 const scan = computed(() => dashboard.data?.scan)
@@ -65,10 +64,5 @@ const rows = computed(() => {
     .sort((a: any, b: any) => order[a.status] - order[b.status] || sev[a.severity] - sev[b.severity])
 })
 
-const runScan = useAction('tasks.scan_now')
-async function rescan() {
-  await runScan.submit()
-  await dashboard.reload()
-  toast.success(`Scan done: ${scan.value?.score}%`)
-}
+const startScan = inject('startScan') as () => void
 </script>

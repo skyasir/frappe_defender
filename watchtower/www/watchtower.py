@@ -17,6 +17,9 @@ def get_context(context):
 	context.boot = {
 		"csrf_token": frappe.sessions.get_csrf_token(),
 		"site_name": frappe.local.site,
+		# For the live scan view: Frappe's realtime socket, as Desk finds it.
+		"socketio_port": frappe.conf.socketio_port or 9000,
+		"dev_server": bool(frappe.local.dev_server),
 		"watchtower_user": {
 			"name": frappe.session.user,
 			"full_name": frappe.utils.get_fullname(frappe.session.user),

@@ -393,14 +393,18 @@ def alert_channel() -> Result:
 # ------------------------------------------------------------------ Scoring
 
 
-def run_all() -> list[Result]:
+def run_all(on_result: Callable[[Result], None] | None = None) -> list[Result]:
+	"""Run every check in order. ``on_result`` is told about each one as it finishes."""
 	results = []
 	for fn in CHECKS:
 		try:
-			results.append(fn())
+			result = fn()
 		except Exception:
 			frappe.log_error(f"Watchtower check failed: {fn.__name__}")
-			results.append(Result(fn.__name__, "Monitoring", "Warn", "Low", "This check could not run."))
+			result = Result(fn.__name__, "Monitoring", "Warn", "Low", "This check could not run.")
+		results.append(result)
+		if on_result:
+			on_result(result)
 	return results
 
 

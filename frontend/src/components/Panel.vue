@@ -1,5 +1,5 @@
 <template>
-  <section class="flex flex-col rounded-xl border border-outline-gray-2" :class="flush ? '' : 'gap-4 p-4'">
+  <section class="flex flex-col rounded-7 border border-outline-gray-2" :class="flush ? '' : 'gap-4 p-4'">
     <header v-if="title" class="flex items-start justify-between gap-3" :class="flush ? 'px-4 pt-4' : ''">
       <div class="flex min-w-0 flex-col gap-0.5">
         <h3 class="text-lg font-semibold text-ink-gray-9">{{ title }}</h3>

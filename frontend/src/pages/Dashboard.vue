@@ -5,7 +5,7 @@
     <PageHeaderTitle title="Dashboard" />
     <div class="flex items-center gap-2">
       <span v-if="scan" class="text-sm text-ink-gray-5 max-sm:hidden">Last scan {{ timeAgo(scan.scanned_on) }}</span>
-      <Button label="Run scan" variant="solid" icon-left="lucide-scan-line" :loading="runScan.loading" @click="rescan" />
+      <Button label="Run scan" variant="solid" icon-left="lucide-scan-line" @click="startScan" />
     </div>
   </PageHeader>
 
@@ -93,7 +93,7 @@
               v-for="door in data.surface"
               :key="door.label"
               :href="door.route"
-              class="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-surface-gray-2"
+              class="flex items-center gap-3 rounded-6 px-2 py-2 transition-colors hover:bg-surface-gray-2"
             >
               <span class="size-4 shrink-0 text-ink-gray-5" :class="doorIcons[door.label] || 'lucide-shield'" aria-hidden="true" />
               <span class="flex-1 text-base text-ink-gray-7">{{ door.label }}</span>
@@ -108,14 +108,13 @@
 
 <script setup lang="ts">
 import { computed, inject } from 'vue'
-import { Badge, Button, LoadingIndicator, PageHeader, PageHeaderTitle, toast } from 'frappe-ui'
+import { Badge, Button, LoadingIndicator, PageHeader, PageHeaderTitle } from 'frappe-ui'
 import { AreaChart, BarChart } from 'frappe-ui/charts'
 import AlertRow from '@/components/AlertRow.vue'
 import AttackBanner from '@/components/AttackBanner.vue'
 import FixItem from '@/components/FixItem.vue'
 import Panel from '@/components/Panel.vue'
 import ScoreRing from '@/components/ScoreRing.vue'
-import { useAction } from '@/data/api'
 import { ratingTheme, timeAgo } from '@/data/format'
 
 const dashboard: any = inject('dashboard')
@@ -152,10 +151,5 @@ const doorIcons: Record<string, string> = {
   'Open to Guest': 'lucide-globe',
 }
 
-const runScan = useAction('tasks.scan_now')
-async function rescan() {
-  await runScan.submit()
-  await dashboard.reload()
-  toast.success(`Scan done: ${scan.value?.score}%`)
-}
+const startScan = inject('startScan') as () => void
 </script>

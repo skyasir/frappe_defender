@@ -9,9 +9,12 @@ def get_settings():
 
 
 def is_setup_run() -> bool:
-	"""True while the site is being installed, migrated or patched: no alerts then."""
+	"""True while the site is being installed, migrated or patched, or while Watchtower itself
+	undoes an attacker's change: no alerts then."""
 	flags = frappe.flags
-	return bool(flags.in_install or flags.in_migrate or flags.in_patch or flags.in_setup_wizard)
+	return bool(
+		flags.in_install or flags.in_migrate or flags.in_patch or flags.in_setup_wizard or flags.watchtower_undo
+	)
 
 
 def split_lines(value: str | None) -> list[str]:
