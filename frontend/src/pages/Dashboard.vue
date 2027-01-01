@@ -52,7 +52,7 @@
           </div>
 
           <Panel
-            title="What to fix"
+            title="Security checks"
             :sub="todo.length ? `${scan.failed} failing, ${scan.warnings} to look at, worst first` : 'Every check passes'"
             to="/checks"
           >
@@ -88,8 +88,6 @@
             <p v-else class="px-2 pb-3 text-sm text-ink-gray-5">No unchecked alerts. All quiet.</p>
           </Panel>
 
-          <RecoveryChecklist v-if="data.threat.level !== 'Calm'" :recovery="data.recovery" />
-
           <Panel title="Attack surface" sub="Fewer is safer" flush>
             <a
               v-for="door in data.surface"
@@ -116,7 +114,6 @@ import AlertRow from '@/components/AlertRow.vue'
 import AttackBanner from '@/components/AttackBanner.vue'
 import FixItem from '@/components/FixItem.vue'
 import Panel from '@/components/Panel.vue'
-import RecoveryChecklist from '@/components/RecoveryChecklist.vue'
 import ScoreRing from '@/components/ScoreRing.vue'
 import { useAction } from '@/data/api'
 import { ratingTheme, timeAgo } from '@/data/format'

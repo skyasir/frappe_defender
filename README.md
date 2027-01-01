@@ -30,9 +30,10 @@ It started after the [Frappe Cloud incident of 23 December 2026](https://docs.fr
 - a live threat status
 - the score, with login and alert trends
 - the attack surface: admins, API keys, scripts, webhooks, other ways to sign in, Guest access, unused accounts
-- a breach checklist
 - password-guessing IPs and recent logins
-- what to fix
+- security checks, worst first
+
+**Alert page.** Each alert walks you through what happened, every change made, and a Respond checklist. Steps the scan can measure (admins who changed their password, keys rotated, API keys left) show their progress and tick themselves.
 
 **Report to Frappe.** On Frappe Cloud sites, every alert has a **Report to Frappe** button. It drafts an incident report with the site, the event, the time, the IP and recent login activity, and never includes secrets. One click copies the report and opens a new ticket on the Frappe support portal with the subject filled in. Nothing is sent until you submit the ticket yourself.
 
@@ -144,7 +145,7 @@ bench --site your-test-site run-tests --app watchtower
 
 Taken on a local test site. The alerts are made-up examples.
 
-**Dashboard:** the live attack banner, security score and its trend, what to fix first, logins, recent alerts, the breach checklist and the attack surface.
+**Dashboard:** the live attack banner, security score and its trend, the security checks to fix first, logins, recent alerts and the attack surface.
 
 ![Watchtower dashboard](docs/screenshots/dashboard-light.png)
 
@@ -156,11 +157,11 @@ Taken on a local test site. The alerts are made-up examples.
 
 ![Possible attack pop-up in the desk](docs/screenshots/desk-popup.png)
 
-**Attack pop-up in Watchtower:** opens on any Watchtower page when an attack is detected.
+**Attack pop-up in Watchtower:** opens on any Watchtower page when an attack is detected, with the number of changes, the IP and when it started.
 
 ![Attack dialog](docs/screenshots/attack-dialog.png)
 
-**Alert page:** what happened minute by minute, what to do now, and Report to Frappe in one click.
+**Alert page:** three steps, one at a time: what happened, investigate every change, then respond with a checklist that links to the right place and tracks progress.
 
 ![Alert page](docs/screenshots/attack-page.png)
 
@@ -172,9 +173,9 @@ Taken on a local test site. The alerts are made-up examples.
 
 ![Report to Frappe](docs/screenshots/report-to-frappe.png)
 
-**What to fix:** every check, worst first, with how to fix it and a link to the setting.
+**Security checks:** every check, worst first, with how to fix it and a link to the setting.
 
-![What to fix](docs/screenshots/checks.png)
+![Security checks](docs/screenshots/checks.png)
 
 **Secrets:** each stored secret and its rotation status. Values are never stored or shown.
 

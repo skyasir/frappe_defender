@@ -20,6 +20,7 @@ def get_context(context):
 		"watchtower_user": {
 			"name": frappe.session.user,
 			"full_name": frappe.utils.get_fullname(frappe.session.user),
+			"user_image": frappe.db.get_value("User", frappe.session.user, "user_image"),
 		},
 	}
 	return context

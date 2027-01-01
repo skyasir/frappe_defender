@@ -1,6 +1,6 @@
 <template>
   <PageHeader>
-    <PageHeaderTitle title="What to fix" />
+    <PageHeaderTitle title="Security checks" />
     <div class="flex items-center gap-2">
       <span v-if="scan" class="text-sm text-ink-gray-5 max-sm:hidden">Score {{ scan.score }}%, {{ scan.rating }}</span>
       <Button label="Run scan" variant="solid" icon-left="lucide-scan-line" :loading="runScan.loading" @click="rescan" />
@@ -13,6 +13,7 @@
       <FormControl v-model="query" type="text" placeholder="Search checks" class="w-56">
         <template #prefix><span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" /></template>
       </FormControl>
+      <Button v-if="category" :label="category" icon-right="lucide-x" variant="subtle" aria-label="Show every category" @click="clearCategory" />
     </div>
 
     <div v-if="dashboard.loading && !scan" class="flex justify-center py-16">
@@ -33,6 +34,7 @@
 
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Button, FormControl, LoadingIndicator, PageHeader, PageHeaderTitle, TabButtons, toast } from 'frappe-ui'
 import FixItem from '@/components/FixItem.vue'
 import { useAction } from '@/data/api'
@@ -47,12 +49,18 @@ const tabs = [
   { value: 'all', label: 'All' },
 ]
 const query = ref('')
+// ?category=Login narrows the list, as the alert page's Respond step links here.
+const route = useRoute()
+const router = useRouter()
+const category = computed(() => (route.query.category as string) || '')
+const clearCategory = () => router.replace({ query: {} })
 const order: Record<string, number> = { Fail: 0, Warn: 1, Pass: 2 }
 const sev: Record<string, number> = { Critical: 0, High: 1, Medium: 2, Low: 3 }
 const rows = computed(() => {
   const q = query.value.trim().toLowerCase()
   return (scan.value?.items || [])
     .filter((i: any) => (tab.value === 'all' ? true : tab.value === 'passing' ? i.status === 'Pass' : i.status !== 'Pass'))
+    .filter((i: any) => !category.value || i.category === category.value)
     .filter((i: any) => !q || `${i.check} ${i.category} ${i.detail}`.toLowerCase().includes(q))
     .sort((a: any, b: any) => order[a.status] - order[b.status] || sev[a.severity] - sev[b.severity])
 })

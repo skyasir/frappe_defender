@@ -13,4 +13,6 @@ export function useAction<T = any>(path: string) {
 export const boot = {
   site: (window as any).site_name || window.location.hostname,
   user: (window as any).watchtower_user?.full_name || '',
+  email: (window as any).watchtower_user?.name || '',
+  image: (window as any).watchtower_user?.user_image || '',
 }

@@ -12,7 +12,7 @@
             :suffix="openAlerts ? String(openAlerts) : undefined"
           />
           <SidebarItem
-            label="What to fix"
+            label="Security checks"
             icon="lucide-list-checks"
             :route="{ name: 'Checks' }"
             :suffix="toFix ? String(toFix) : undefined"
@@ -25,12 +25,21 @@
           />
           <SidebarItem label="Settings" icon="lucide-settings" :route="{ name: 'Settings' }" />
           <div class="flex-1" />
-          <SidebarItem
-            :label="resolvedColorScheme === 'dark' ? 'Light theme' : 'Dark theme'"
-            :icon="resolvedColorScheme === 'dark' ? 'lucide-sun' : 'lucide-moon'"
-            @click="toggleColorScheme"
-          />
-          <SidebarItem label="Back to Desk" icon="lucide-arrow-left" href="/desk" />
+          <Dropdown :options="profileMenu" side="top" align="start" match-trigger-width>
+            <template #default="{ open }">
+              <button
+                class="flex h-12 w-full items-center gap-2 rounded-4 px-1.5 text-start"
+                :class="open ? 'bg-surface-elevation-2 shadow-sm' : 'hover:bg-surface-gray-3'"
+              >
+                <Avatar :label="boot.user || boot.email" :image="boot.image || undefined" size="lg" />
+                <div class="min-w-0 flex-1">
+                  <div class="truncate text-base-medium text-ink-gray-8">{{ boot.user || boot.email }}</div>
+                  <div class="mt-0.5 truncate text-sm text-ink-gray-6">{{ boot.email }}</div>
+                </div>
+                <span class="lucide-chevrons-up-down size-4 shrink-0 text-ink-gray-6" />
+              </button>
+            </template>
+          </Dropdown>
         </Sidebar>
       </template>
       <router-view />
@@ -47,8 +56,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
-import { DesktopShell, FrappeUIProvider, Sidebar, SidebarHeader, SidebarItem, toast, useColorScheme } from 'frappe-ui'
+import { computed, h, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { Avatar, DesktopShell, Dropdown, FrappeUIProvider, Sidebar, SidebarHeader, SidebarItem, toast, useColorScheme } from 'frappe-ui'
 import AttackDialog from '@/components/AttackDialog.vue'
 import ReportDialog from '@/components/ReportDialog.vue'
 import { boot, useDashboard } from '@/data/api'
@@ -56,7 +65,49 @@ import { boot, useDashboard } from '@/data/api'
 const POLL_MS = 20_000
 const SEEN_KEY = 'watchtower_seen_attack'
 
-const { resolvedColorScheme, toggleColorScheme } = useColorScheme()
+const { colorScheme, setColorScheme } = useColorScheme()
+
+// The profile menu at the foot of the sidebar: theme, Desk and log out.
+const themes = [
+  { value: 'light', label: 'Light', icon: 'lucide-sun' },
+  { value: 'dark', label: 'Dark', icon: 'lucide-moon' },
+  { value: 'system', label: 'System', icon: 'lucide-monitor' },
+] as const
+const profileMenu = computed(() => [
+  {
+    group: 'Appearance',
+    hideLabel: true,
+    options: [
+      {
+        label: 'Theme',
+        icon: themes.find((t) => t.value === colorScheme.value)?.icon || 'lucide-sun-moon',
+        submenu: themes.map((t) => ({
+          label: t.label,
+          icon: t.icon,
+          selected: colorScheme.value === t.value,
+          slots: {
+            suffix: ({ selected }: { selected: boolean }) =>
+              selected ? h('span', { class: 'lucide-check size-4 shrink-0 text-ink-gray-7' }) : null,
+          },
+          onClick: () => setColorScheme(t.value),
+        })),
+      },
+    ],
+  },
+  {
+    group: 'Account',
+    hideLabel: true,
+    options: [
+      { label: 'Back to Desk', icon: 'lucide-arrow-left', onClick: () => (window.location.href = '/desk') },
+      { label: 'Log out', icon: 'lucide-log-out', onClick: logout },
+    ],
+  },
+])
+
+async function logout() {
+  await fetch('/api/method/logout', { method: 'POST', headers: { 'X-Frappe-CSRF-Token': (window as any).csrf_token } })
+  window.location.href = '/login'
+}
 
 const dashboard = useDashboard()
 provide('dashboard', dashboard)
