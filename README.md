@@ -156,11 +156,11 @@ Taken on a local test site. The alerts are made-up examples.
 
 ![Possible attack pop-up in the desk](docs/screenshots/desk-popup.png)
 
-**Attack pop-up in Watchtower:** opens on any Watchtower page when an attack is detected.
+**Attack pop-up in Watchtower:** opens on any Watchtower page when an attack is detected, with the number of changes, the IP and when it started.
 
 ![Attack dialog](docs/screenshots/attack-dialog.png)
 
-**Alert page:** what happened minute by minute, what to do now, and Report to Frappe in one click.
+**Alert page:** three steps, one at a time: what happened, investigate every change, then respond with a checklist that links to the right place and tracks progress.
 
 ![Alert page](docs/screenshots/attack-page.png)
 
