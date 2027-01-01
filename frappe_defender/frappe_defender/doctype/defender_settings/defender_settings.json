@@ -1,0 +1,304 @@
+{
+ "actions": [],
+ "creation": "2026-12-27 10:00:00.000000",
+ "description": "Alert channels and rules for Frappe Defender.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "alerts_section",
+  "alert_email_recipients",
+  "raven_bot",
+  "raven_channel",
+  "column_break_chan",
+  "telegram_bot_token",
+  "telegram_chat_id",
+  "watch_section",
+  "alert_on_new_user",
+  "alert_on_privileged_role",
+  "privileged_roles",
+  "alert_on_api_key",
+  "column_break_watch",
+  "alert_on_server_script",
+  "alert_on_failed_logins",
+  "failed_login_threshold",
+  "failed_login_window",
+  "alert_on_new_ip_login",
+  "alert_on_settings_change",
+  "alert_on_integrations",
+  "alert_on_client_script",
+  "alert_on_permissions",
+  "alert_on_impersonation",
+  "alert_on_password_spraying",
+  "alert_on_data_exfiltration",
+  "alert_on_risky_files",
+  "alert_on_automation_burst",
+  "alert_on_injection",
+  "show_desk_popups",
+  "attack_window_minutes",
+  "secrets_section",
+  "rotation_days",
+  "rotate_if_unchanged_since",
+  "column_break_sec",
+  "fingerprint_salt",
+  "code_section",
+  "code_scan_frappe_apps",
+  "code_scanned_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "alerts_section",
+   "fieldtype": "Section Break",
+   "label": "Alerts"
+  },
+  {
+   "description": "One email per line. Leave empty to alert every enabled System Manager.",
+   "fieldname": "alert_email_recipients",
+   "fieldtype": "Small Text",
+   "label": "Email Recipients"
+  },
+  {
+   "description": "The Raven bot that posts alerts. Create one in Raven under Bots. Needs the Raven app on this site.",
+   "fieldname": "raven_bot",
+   "fieldtype": "Data",
+   "label": "Raven Bot"
+  },
+  {
+   "description": "The Raven channel to post alerts in: its ID or its name.",
+   "fieldname": "raven_channel",
+   "fieldtype": "Data",
+   "label": "Raven Channel"
+  },
+  {
+   "fieldname": "column_break_chan",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "telegram_bot_token",
+   "fieldtype": "Password",
+   "label": "Telegram Bot Token",
+   "length": 200
+  },
+  {
+   "fieldname": "telegram_chat_id",
+   "fieldtype": "Data",
+   "label": "Telegram Chat ID"
+  },
+  {
+   "fieldname": "watch_section",
+   "fieldtype": "Section Break",
+   "label": "What to watch"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_new_user",
+   "fieldtype": "Check",
+   "label": "New user created"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_privileged_role",
+   "fieldtype": "Check",
+   "label": "Privileged role granted"
+  },
+  {
+   "default": "System Manager",
+   "depends_on": "alert_on_privileged_role",
+   "description": "One role per line. Granting any of these sends an alert.",
+   "fieldname": "privileged_roles",
+   "fieldtype": "Small Text",
+   "label": "Privileged Roles"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_api_key",
+   "fieldtype": "Check",
+   "label": "API key or secret generated"
+  },
+  {
+   "fieldname": "column_break_watch",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_server_script",
+   "fieldtype": "Check",
+   "label": "Server Script added or changed"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_failed_logins",
+   "fieldtype": "Check",
+   "label": "Burst of failed logins"
+  },
+  {
+   "default": "10",
+   "depends_on": "alert_on_failed_logins",
+   "description": "Alert when one IP fails this many logins inside the window.",
+   "fieldname": "failed_login_threshold",
+   "fieldtype": "Int",
+   "label": "Failed Logins Threshold",
+   "non_negative": 1
+  },
+  {
+   "default": "10",
+   "depends_on": "alert_on_failed_logins",
+   "fieldname": "failed_login_window",
+   "fieldtype": "Int",
+   "label": "Window (minutes)",
+   "non_negative": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_new_ip_login",
+   "fieldtype": "Check",
+   "label": "Privileged user logs in from a new IP"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_settings_change",
+   "fieldtype": "Check",
+   "label": "Security settings weakened (2FA off, password policy relaxed, signup opened)"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_integrations",
+   "fieldtype": "Check",
+   "label": "Webhooks, OAuth clients, social login or LDAP added or changed"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_client_script",
+   "fieldtype": "Check",
+   "label": "Client Scripts or website JavaScript added or changed"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_permissions",
+   "fieldtype": "Check",
+   "label": "Guest or All given access to a DocType"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_impersonation",
+   "fieldtype": "Check",
+   "label": "A user is impersonated"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_password_spraying",
+   "fieldtype": "Check",
+   "label": "Failed logins on many accounts at once"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_data_exfiltration",
+   "fieldtype": "Check",
+   "label": "Bulk exports or bulk deletions"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_risky_files",
+   "fieldtype": "Check",
+   "label": "Public HTML, SVG, JavaScript or script files uploaded"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_automation_burst",
+   "fieldtype": "Check",
+   "label": "One user changing documents faster than a person can"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_on_injection",
+   "fieldtype": "Check",
+   "label": "Injection attempts on custom app methods",
+   "description": "Calls to a custom app's API method whose arguments look like SQL injection, Python code, template tricks or path traversal."
+  },
+  {
+   "default": "1",
+   "description": "A pop-up appears for every System Manager who is signed in, the moment an alert is raised.",
+   "fieldname": "show_desk_popups",
+   "fieldtype": "Check",
+   "label": "Show pop-ups in the desk"
+  },
+  {
+   "default": "60",
+   "description": "Two or more different risky changes inside this many minutes raise one Critical \"Possible attack in progress\" alert.",
+   "fieldname": "attack_window_minutes",
+   "fieldtype": "Int",
+   "label": "Attack pattern window (minutes)",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "secrets_section",
+   "fieldtype": "Section Break",
+   "label": "Secret rotation"
+  },
+  {
+   "default": "90",
+   "fieldname": "rotation_days",
+   "fieldtype": "Int",
+   "label": "Rotate Secrets Every (days)",
+   "non_negative": 1
+  },
+  {
+   "description": "For example the date of a breach: every secret not rotated after this date is flagged.",
+   "fieldname": "rotate_if_unchanged_since",
+   "fieldtype": "Date",
+   "label": "Flag Secrets Unchanged Since"
+  },
+  {
+   "fieldname": "column_break_sec",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fingerprint_salt",
+   "fieldtype": "Password",
+   "hidden": 1,
+   "label": "Fingerprint Salt",
+   "length": 100,
+   "read_only": 1
+  },
+  {
+   "fieldname": "code_section",
+   "fieldtype": "Section Break",
+   "label": "App Code"
+  },
+  {
+   "default": "0",
+   "fieldname": "code_scan_frappe_apps",
+   "fieldtype": "Check",
+   "label": "Also scan apps made by Frappe",
+   "description": "Custom apps are always scanned. Apps published by Frappe Technologies (ERPNext, HRMS and others) are reviewed by Frappe's own security team, so they are left out unless you tick this."
+  },
+  {
+   "fieldname": "code_scanned_on",
+   "fieldtype": "Datetime",
+   "label": "Code Last Scanned On",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2027-01-02 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Frappe Defender",
+ "name": "Defender Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="assets/icon.svg" alt="Frappe Watchtower" height="96">
+  <img src="assets/icon.svg" alt="Frappe Defender" height="96">
 </p>
 
-<h1 align="center">Frappe Watchtower</h1>
+<h1 align="center">Frappe Defender</h1>
 
 <p align="center">
   Live attack detection, a security score and secret-rotation tracking for Frappe and ERPNext sites.<br>
   <em>Spot an attack in minutes, not hours, and know exactly what to do next.</em>
 </p>
 
-Watchtower runs inside your site, so it works on Frappe Cloud as well as self-hosted benches. It watches for the moves attackers make once they reach a Frappe site, tells every admin the moment one happens, and keeps a running check on how well the site is locked down.
+Frappe Defender runs inside your site, so it works on Frappe Cloud as well as self-hosted benches. It watches for the moves attackers make once they reach a Frappe site, tells every admin the moment one happens, and keeps a running check on how well the site is locked down.
 
 It started after the [Frappe Cloud incident of 23 December 2026](https://docs.frappe.io/cloud/security-incident-2026-12-23), where attackers added users, granted admin roles, generated API keys and added Server Scripts. It is built to grow with new attacks, not just to replay that one.
 
@@ -17,15 +17,15 @@ It started after the [Frappe Cloud incident of 23 December 2026](https://docs.fr
 
 **Live pop-ups.** The moment an alert is raised, every System Manager who is signed in sees it: a pop-up in the desk for High and Critical alerts, a toast for the rest, and an entry in the notification bell. Alerts raised while nobody was signed in are shown on the next page load.
 
-**Possible attack in progress.** Any one risky change can be routine. Two or more different ones close together are how a takeover looks, so Watchtower raises one Critical alert that lists what happened, minute by minute, and the steps to take now. The window is 60 minutes by default.
+**Possible attack in progress.** Any one risky change can be routine. Two or more different ones close together are how a takeover looks, so Frappe Defender raises one Critical alert that lists what happened, minute by minute, and the steps to take now. The window is 60 minutes by default.
 
 **Messages.** Every alert also goes out by email, to a [Raven](https://github.com/The-Commit-Company/raven) channel, or to Telegram. Raven posts come from a bot of your choice and link back to the alert.
 
 **Security score.** A daily scan runs 18 checks and gives a weighted score with a fix-it link for each problem. It covers 2FA, password policy and lockout, session length, signup, admin count, unused accounts, API keys, Server Scripts, Client Scripts, Webhooks, Guest permissions, secret rotation, alert channels and custom app code.
 
-**Stored secrets.** Watchtower lists every secret saved on the site, from `site_config.json` keys and every encrypted Password field, and shows when each one last changed. Rotation is detected on its own, by comparing salted fingerprints. **The secret values themselves are never stored, shown or sent.**
+**Stored secrets.** Frappe Defender lists every secret saved on the site, from `site_config.json` keys and every encrypted Password field, and shows when each one last changed. Rotation is detected on its own, by comparing salted fingerprints. **The secret values themselves are never stored, shown or sent.**
 
-**Dashboard at `/watchtower`.** A frappe-ui app in Frappe's Espresso design, in light or dark theme. It has:
+**Dashboard at `/defender`.** A frappe-ui app in Frappe's Espresso design, in light or dark theme. It has:
 
 - a live threat status
 - the score, with login and alert trends
@@ -41,17 +41,17 @@ Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> to jump to any page. Theme, 
 
 **Live scan.** **Run scan** opens a view of the scan as it runs on the server: each check appears with its result the moment it finishes, then the new score and how it moved since the last scan.
 
-**App code.** Watchtower reads the Python in your custom apps and checks it against Frappe's own coding guidelines (the ERPNext Code Security Guidelines and the database API docs). It points at the patterns behind most Frappe app holes: SQL built from strings, methods anyone can call without signing in, methods that skip permissions without checking who is calling, `eval` or shell commands, raw SQL that skips permissions, any `frappe.db.sql` where the ORM would do, API arguments without type hints, whole documents taken from the request, fetching a URL the caller chooses, and keys written into the code. Each finding shows the file and line, why it is risky and how to fix it, and can be ignored once you have checked it. The scan runs after every deploy (`bench migrate`) and with the daily scan, and raises an alert when new code adds a finding. It only reads files; it never imports or runs an app's code, and it masks any key it finds. Apps made by Frappe are skipped unless you switch them on in Settings.
+**App code.** Frappe Defender reads the Python in your custom apps and checks it against Frappe's own coding guidelines (the ERPNext Code Security Guidelines and the database API docs). It points at the patterns behind most Frappe app holes: SQL built from strings, methods anyone can call without signing in, methods that skip permissions without checking who is calling, `eval` or shell commands, raw SQL that skips permissions, any `frappe.db.sql` where the ORM would do, API arguments without type hints, whole documents taken from the request, fetching a URL the caller chooses, and keys written into the code. Each finding shows the file and line, why it is risky and how to fix it, and can be ignored once you have checked it. The scan runs after every deploy (`bench migrate`) and with the daily scan, and raises an alert when new code adds a finding. It only reads files; it never imports or runs an app's code, and it masks any key it finds. Apps made by Frappe are skipped unless you switch them on in Settings.
 
-**Live protection for custom apps.** Each finding shows who can reach it (anyone on the internet, any signed-in user, or readers of the document), the endpoint, what an attacker could do, the code around the line and a suggested fix as a diff. Fixes follow Frappe's own guidance: reads move from raw `frappe.db.sql` to `frappe.get_list` (which applies the caller's permissions) or `frappe.get_all`, with `frappe.qb` advised for joins and totals; whitelisted arguments get type hints; and `ignore_permissions` gives way to `frappe.has_permission(..., throw=True)`. Raw SQL in an API method that never checks the caller is flagged too, because `frappe.db.sql` skips permissions. Calls to custom app methods whose arguments look like SQL injection, Python code, template tricks or path traversal are logged and raise an Injection Attempt alert, Critical when the method has an open finding. Watchtower never stops a call on a guess. **Block this method** refuses every call to it with 403 until you unblock it, logs each stopped call and raises a Blocked Call alert. Calls appear on the finding page as they arrive.
+**Live protection for custom apps.** Each finding shows who can reach it (anyone on the internet, any signed-in user, or readers of the document), the endpoint, what an attacker could do, the code around the line and a suggested fix as a diff. Fixes follow Frappe's own guidance: reads move from raw `frappe.db.sql` to `frappe.get_list` (which applies the caller's permissions) or `frappe.get_all`, with `frappe.qb` advised for joins and totals; whitelisted arguments get type hints; and `ignore_permissions` gives way to `frappe.has_permission(..., throw=True)`. Raw SQL in an API method that never checks the caller is flagged too, because `frappe.db.sql` skips permissions. Calls to custom app methods whose arguments look like SQL injection, Python code, template tricks or path traversal are logged and raise an Injection Attempt alert, Critical when the method has an open finding. Frappe Defender never stops a call on a guess. **Block this method** refuses every call to it with 403 until you unblock it, logs each stopped call and raises a Blocked Call alert. Calls appear on the finding page as they arrive.
 
-**Watchtower guards itself.** An attacker's first move is to switch the alarm off, so switching off an alert, or removing an alert email, Raven channel or Telegram chat, raises a Critical alert that also goes to the channels as they were before. Security Alerts can't be deleted from Desk, and deleting one anyway raises an alert. Uninstalling Watchtower sends an alert first. A bug in Watchtower never blocks a save or a login: the error is logged and the save goes ahead. See [SECURITY.md](SECURITY.md) to report a vulnerability.
+**Frappe Defender guards itself.** An attacker's first move is to switch the alarm off, so switching off an alert, or removing an alert email, Raven channel or Telegram chat, raises a Critical alert that also goes to the channels as they were before. Security Alerts can't be deleted from Desk, and deleting one anyway raises an alert. Uninstalling Frappe Defender sends an alert first. A bug in Frappe Defender never blocks a save or a login: the error is logged and the save goes ahead. See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 **Report to Frappe.** On Frappe Cloud sites, every alert has a **Report to Frappe** button. It drafts an incident report with the site, the event, the time, the IP and recent login activity, and never includes secrets. One click copies the report and opens a new ticket on the Frappe support portal with the subject filled in. Nothing is sent until you submit the ticket yourself.
 
 ## Threat coverage
 
-| Attack | What Watchtower watches | Alert |
+| Attack | What Frappe Defender watches | Alert |
 |---|---|---|
 | Account takeover | New users, privileged roles granted, API keys generated | New User, Privileged Role, API Key |
 | Password guessing | Many failed logins from one IP | Failed Logins |
@@ -69,7 +69,7 @@ Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> to jump to any page. Theme, 
 | Scripts and AI agents | One user changing documents faster than a person can | Automation Burst |
 | Holes in custom apps | New risky code after a deploy: SQL built from strings, open guest methods, missing permission checks, `eval` and shell commands, SSRF, keys in the code | App Code |
 | Attacks on custom apps | SQL injection, Python code, template and path tricks sent to a custom app method; calls to a method you blocked | Injection Attempt, Blocked Call |
-| Covering their tracks | Watchtower alerts switched off, alert channels removed, alerts deleted, Watchtower uninstalled | Settings Weakened |
+| Covering their tracks | Frappe Defender alerts switched off, alert channels removed, alerts deleted, Frappe Defender uninstalled | Settings Weakened |
 | Several of the above together | Two or more different kinds within the window | Possible Attack |
 
 Each detector can be turned off in **Settings**.
@@ -85,14 +85,14 @@ Each detector can be turned off in **Settings**.
 
 ### Adding a detector
 
-Detectors live in `watchtower/detectors/`, one module per attack family. A detector is a small function that takes `(doc, method=None)`, returns early when `skip("<toggle>")` says so, and calls `raise_alert(...)`. Register it in `doc_events` in `hooks.py`. If it should count towards **Possible attack in progress**, add its alert type to `attack.ATTACK_TYPES`. The `burst()` helper counts events per user or IP in a time window.
+Detectors live in `frappe_defender/detectors/`, one module per attack family. A detector is a small function that takes `(doc, method=None)`, returns early when `skip("<toggle>")` says so, and calls `raise_alert(...)`. Register it in `doc_events` in `hooks.py`. If it should count towards **Possible attack in progress**, add its alert type to `attack.ATTACK_TYPES`. The `burst()` helper counts events per user or IP in a time window.
 
 ## Building the frontend
 
 ```bash
-cd apps/watchtower
+cd apps/frappe_defender
 yarn install   # also installs frontend/
-yarn build     # writes watchtower/public/frontend and watchtower/www/watchtower.html
+yarn build     # writes frappe_defender/public/frontend and frappe_defender/www/defender.html
 ```
 
 `bench build` runs this for you.
@@ -116,34 +116,36 @@ yarn build     # writes watchtower/public/frontend and watchtower/www/watchtower
 
 ## Installation
 
-Install the latest release, [v0.1.0](https://github.com/skyasir/watchtower/releases/tag/v0.1.0):
+```bash
+cd ~/frappe-bench
+bench get-app https://github.com/skyasir/watchtower
+bench --site your-site install-app frappe_defender
+```
+
+Then open **Defender Settings** and add your alert channels. The first security scan runs in the background as soon as the app is installed, then once a day. To run one again, click **Run scan** on the dashboard at `/defender`.
+
+On Frappe Cloud, add the app to your bench from its GitHub URL, deploy, and install it on the site.
+
+### Moving from Watchtower
+
+Frappe Defender used to be called Watchtower (release [v0.1.0](https://github.com/skyasir/watchtower/releases/tag/v0.1.0) is the last one under that name). Installing Frappe Defender on a site that has Watchtower takes over its alerts, scans, secrets, findings, blocked methods and settings, including the Telegram token and the fingerprint salt.
 
 ```bash
 cd ~/frappe-bench
-bench get-app https://github.com/skyasir/watchtower --branch v0.1.0
-bench --site your-site install-app watchtower
+# Take the old app off the bench. Don't use `bench remove-app`: it uninstalls from every site first.
+sed -i.bak '/^watchtower$/d' sites/apps.txt && rm -rf apps/watchtower && ./env/bin/pip uninstall -y watchtower
+bench get-app https://github.com/skyasir/watchtower
+bench --site your-site install-app frappe_defender
+bench --site your-site migrate
+bench restart
 ```
 
-To follow the newest changes instead, leave out `--branch v0.1.0`; that installs `main`.
-
-Then open **Watchtower Settings** and add your alert channels. The first security scan runs in the background as soon as the app is installed, then once a day. To run one again, click **Run scan** on the dashboard at `/watchtower`.
-
-On Frappe Cloud, add the app to your bench from its GitHub URL (use the `v0.1.0` tag or `main`), deploy, and install it on the site.
+The dashboard moves from `/watchtower` to `/defender`.
 
 ### Updating
 
-If you installed `main`:
-
 ```bash
-bench update --apps watchtower
-```
-
-If you installed a release tag, check out the newer tag (`v0.2.0` below stands for whichever release you want), then migrate and build:
-
-```bash
-cd apps/watchtower && git fetch --tags && git checkout v0.2.0 && cd ../..
-bench --site your-site migrate
-bench build --app watchtower
+bench update --apps frappe_defender
 ```
 
 ## Running the tests
@@ -152,7 +154,7 @@ Use a separate test site. On sites with ERPNext, `run-tests` first runs ERPNext'
 
 ```bash
 bench --site your-test-site set-config allow_tests true
-bench --site your-test-site run-tests --app watchtower
+bench --site your-test-site run-tests --app frappe_defender
 ```
 
 ## Screenshots
@@ -161,7 +163,7 @@ Taken on a local test site. The alerts are made-up examples.
 
 **Dashboard:** the live attack banner, security score, the checks to fix first, recent alerts and the attack surface.
 
-![Watchtower dashboard](docs/screenshots/dashboard-light.png)
+![Frappe Defender dashboard](docs/screenshots/dashboard-light.png)
 
 **Desk pop-up:** every signed-in System Manager sees it the moment several risky changes happen together.
 
@@ -171,13 +173,13 @@ Taken on a local test site. The alerts are made-up examples.
 
 ![Alert page](docs/screenshots/attack-page.png)
 
-**App code:** a SQL injection in a custom app, blocked after an attack: who can reach it, the calls Watchtower saw, the code and the fix.
+**App code:** a SQL injection in a custom app, blocked after an attack: who can reach it, the calls Frappe Defender saw, the code and the fix.
 
 ![App code](docs/screenshots/code.png)
 
 ## Disclaimer
 
-Watchtower is an independent app. It is not made or endorsed by Frappe Technologies. It reduces risk but cannot prevent every attack. Keep your apps up to date and follow Frappe's security advisories.
+Frappe Defender is an independent app. It is not made or endorsed by Frappe Technologies. It reduces risk but cannot prevent every attack. Keep your apps up to date and follow Frappe's security advisories.
 
 ## License
 

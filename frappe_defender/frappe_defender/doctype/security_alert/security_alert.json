@@ -1,0 +1,182 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-27 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "alert_type",
+  "severity",
+  "subject",
+  "column_break_who",
+  "user",
+  "ip_address",
+  "reference_doctype",
+  "reference_name",
+  "details_section",
+  "details",
+  "delivery_status",
+  "delivery_log",
+  "acknowledged",
+  "reported_on",
+  "incident_section",
+  "incident_status",
+  "attack",
+  "steps_done"
+ ],
+ "fields": [
+  {
+   "fieldname": "alert_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Alert Type",
+   "options": "New User\nPrivileged Role\nAPI Key\nServer Script\nFailed Logins\nNew IP Login\nSettings Weakened\nIntegration Change\nClient Script\nPermission Change\nImpersonation\nPassword Spraying\nData Export\nMass Deletion\nRisky File\nAutomation Burst\nApp Code\nInjection Attempt\nBlocked Call\nPossible Attack\nScan",
+   "read_only": 1
+  },
+  {
+   "fieldname": "severity",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Severity",
+   "options": "Low\nMedium\nHigh\nCritical",
+   "read_only": 1
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Subject",
+   "length": 240,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_who",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "User",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ip_address",
+   "fieldtype": "Data",
+   "label": "IP Address",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "label": "Reference DocType",
+   "options": "DocType",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Reference Name",
+   "options": "reference_doctype",
+   "read_only": 1
+  },
+  {
+   "fieldname": "details_section",
+   "fieldtype": "Section Break",
+   "label": "Details"
+  },
+  {
+   "fieldname": "details",
+   "fieldtype": "Small Text",
+   "label": "Details",
+   "read_only": 1
+  },
+  {
+   "default": "Pending",
+   "fieldname": "delivery_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Delivery",
+   "options": "Pending\nSent\nPartly Sent\nNot Sent",
+   "read_only": 1
+  },
+  {
+   "fieldname": "delivery_log",
+   "fieldtype": "Small Text",
+   "label": "Delivery Log",
+   "read_only": 1
+  },
+  {
+   "description": "Tick once someone has checked this alert.",
+   "fieldname": "acknowledged",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Acknowledged"
+  },
+  {
+   "description": "Set when someone filed this alert with Frappe support from Frappe Defender.",
+   "fieldname": "reported_on",
+   "fieldtype": "Datetime",
+   "label": "Reported to Frappe On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "incident_section",
+   "fieldtype": "Section Break",
+   "label": "Incident"
+  },
+  {
+   "default": "Open",
+   "fieldname": "incident_status",
+   "fieldtype": "Select",
+   "in_list_view": 0,
+   "in_standard_filter": 1,
+   "label": "Incident Status",
+   "options": "Open\nInvestigating\nResolved",
+   "description": "Open until someone starts on it; Resolved marks it checked."
+  },
+  {
+   "fieldname": "attack",
+   "fieldtype": "Link",
+   "label": "Part of Attack",
+   "options": "Security Alert",
+   "read_only": 1,
+   "description": "The Possible Attack alert this change belongs to."
+  },
+  {
+   "fieldname": "steps_done",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Steps Done",
+   "read_only": 1,
+   "description": "The response steps ticked off, one per line."
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2027-01-02 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Frappe Defender",
+ "name": "Security Alert",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "subject"
+}

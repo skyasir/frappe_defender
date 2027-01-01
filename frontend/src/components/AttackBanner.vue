@@ -7,7 +7,7 @@
     <span class="lucide-shield-check size-5 text-ink-green-5" aria-hidden="true" />
     <p class="flex-1 text-base text-ink-gray-7">
       <span class="font-medium text-ink-gray-9">All quiet.</span>
-      No risky changes in the last 24 hours. Watchtower is watching logins, access, settings, scripts and integrations.
+      No risky changes in the last 24 hours. Frappe Defender is watching logins, access, settings, scripts and integrations.
     </p>
     <span class="flex items-center gap-1.5 text-sm text-ink-gray-5 max-sm:hidden">
       <span class="size-1.5 rounded-full" style="background: var(--ink-green-5)" /> Live

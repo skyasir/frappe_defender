@@ -159,7 +159,7 @@
               <span class="text-base" :class="isDone(i) ? 'text-ink-gray-5 line-through decoration-ink-gray-4' : 'text-ink-gray-9'">{{ a.title }}</span>
               <span v-if="a.text" class="text-sm text-ink-gray-5">{{ a.text }}</span>
             </div>
-            <Tooltip v-if="a.autoDone" text="Watchtower sees this is done">
+            <Tooltip v-if="a.autoDone" text="Frappe Defender sees this is done">
               <Badge theme="green" label="Done" />
             </Tooltip>
             <Button v-if="a.report && onFrappeCloud" :label="alert.reported_on ? 'Reported' : 'Report to Frappe'" icon-left="lucide-life-buoy" variant="subtle" @click="openReport(alert.name)" />
@@ -253,12 +253,12 @@ const guide = computed(() => {
         alert.value?.alert_type === 'App Code'
           ? 'New code on this site has patterns that often turn into security holes. Look at each one before someone else finds it.'
           : alert.value?.alert_type === 'Injection Attempt'
-            ? 'Someone sent attack input to one of your custom app methods. Watchtower logged it but did not stop it. If the method has an open finding, block it now.'
+            ? 'Someone sent attack input to one of your custom app methods. Frappe Defender logged it but did not stop it. If the method has an open finding, block it now.'
             : alert.value?.alert_type === 'Blocked Call'
-              ? 'Someone called a method you blocked, and Watchtower refused it. They know about the hole: deploy the fix soon.'
+              ? 'Someone called a method you blocked, and Frappe Defender refused it. They know about the hole: deploy the fix soon.'
               : many
             ? `Someone made ${changes.value.length} risky changes in a short time. Start here, then look at what they touched.`
-            : 'Watchtower caught a risky change. Check whether it was you or someone you trust.',
+            : 'Frappe Defender caught a risky change. Check whether it was you or someone you trust.',
     },
     investigate: {
       icon: 'lucide-search',
@@ -363,11 +363,11 @@ type Action = { title: string; text?: string; icon: string; href?: string; hrefL
 // Where each kind of step is done.
 const PLACES: [RegExp, Omit<Action, 'title'>][] = [
   [/report to frappe/i, { icon: 'lucide-life-buoy', report: true }],
-  [/api key/i, { icon: 'lucide-key-round', href: '/watchtower/access', hrefLabel: 'Users with keys' }],
-  [/user|role/i, { icon: 'lucide-user-x', href: '/watchtower/access', hrefLabel: 'Open Access' }],
+  [/api key/i, { icon: 'lucide-key-round', href: '/defender/access', hrefLabel: 'Users with keys' }],
+  [/user|role/i, { icon: 'lucide-user-x', href: '/defender/access', hrefLabel: 'Open Access' }],
   [/script|webhook|oauth/i, { icon: 'lucide-webhook', href: '/desk/webhook', hrefLabel: 'Open webhooks' }],
-  [/password|2fa/i, { icon: 'lucide-lock', href: '/watchtower/checks?category=Login', hrefLabel: 'Login checks' }],
-  [/rotate|encryption/i, { icon: 'lucide-refresh-cw', href: '/watchtower/secrets', hrefLabel: 'Open Secrets' }],
+  [/password|2fa/i, { icon: 'lucide-lock', href: '/defender/checks?category=Login', hrefLabel: 'Login checks' }],
+  [/rotate|encryption/i, { icon: 'lucide-refresh-cw', href: '/defender/secrets', hrefLabel: 'Open Secrets' }],
 ]
 
 // Single alerts carry no steps of their own: undo the one change.
@@ -423,20 +423,20 @@ const actions = computed<Action[]>(() => {
       })
   }
   if (a.alert_type === 'Injection Attempt' || a.alert_type === 'Blocked Call') {
-    const finding = a.reference_doctype === 'App Code Finding' ? `/watchtower/code/${encodeURIComponent(a.reference_name)}` : '/watchtower/code'
+    const finding = a.reference_doctype === 'App Code Finding' ? `/defender/code/${encodeURIComponent(a.reference_name)}` : '/defender/code'
     const blocked = a.alert_type === 'Blocked Call'
     return [
       blocked
         ? { title: 'Deploy the fix, then unblock the method', text: 'The finding shows the line and the change to make.', icon: 'lucide-wrench', href: finding, hrefLabel: 'Open the finding' }
         : { title: 'Block the method until it is fixed', text: 'Calls get 403 and raise an alert. Anything on the site that uses the method stops too.', icon: 'lucide-shield-ban', href: finding, hrefLabel: 'Open the finding' },
       { title: 'Block the IP at your firewall or CDN', text: a.ip_address ? `IP ${a.ip_address}` : 'Frappe cannot block an IP for the whole site.', icon: 'lucide-ban' },
-      { title: 'Check whether the attack got through', text: 'Look for new users, API keys and changed records since the first attempt.', icon: 'lucide-search', href: '/watchtower/alerts', hrefLabel: 'Recent alerts' },
+      { title: 'Check whether the attack got through', text: 'Look for new users, API keys and changed records since the first attempt.', icon: 'lucide-search', href: '/defender/alerts', hrefLabel: 'Recent alerts' },
       ...(!blocked ? [{ title: 'Fix the code and deploy', text: 'The next scan marks the finding Fixed.', icon: 'lucide-rocket' }] : []),
     ]
   }
   if (a.alert_type === 'App Code') {
     return [
-      { title: 'Read each finding on App code', text: 'Each one shows the line, why it is risky and how to write it safely.', icon: 'lucide-file-code', href: '/watchtower/code', hrefLabel: 'Open App code' },
+      { title: 'Read each finding on App code', text: 'Each one shows the line, why it is risky and how to write it safely.', icon: 'lucide-file-code', href: '/defender/code', hrefLabel: 'Open App code' },
       { title: 'Fix the code, or ignore a finding you have checked', text: 'Send the list to whoever maintains the app. Fix Critical and High first.', icon: 'lucide-wrench' },
       { title: 'Deploy the fix', text: 'The next scan marks fixed findings as Fixed, and alerts again only on new ones.', icon: 'lucide-rocket' },
     ]
@@ -446,7 +446,7 @@ const actions = computed<Action[]>(() => {
     { title: 'Check whether this was you or someone you trust', text: a.user ? `Done by ${a.user}` : undefined, icon: 'lucide-search', href: docHref.value || undefined, hrefLabel: 'Open in Desk' },
     ...(canUndo ? [] : [{ title: UNDO[a.alert_type] || 'If nobody you trust made this change, undo it', icon: 'lucide-undo-2', href: docHref.value || undefined, hrefLabel: 'Open in Desk' }]),
     ...(['Critical', 'High'].includes(a.severity)
-      ? [withLive({ title: 'If it was not you, change the admin passwords and turn on 2FA', icon: 'lucide-lock', href: '/watchtower/checks?category=Login', hrefLabel: 'Login checks' })]
+      ? [withLive({ title: 'If it was not you, change the admin passwords and turn on 2FA', icon: 'lucide-lock', href: '/defender/checks?category=Login', hrefLabel: 'Login checks' })]
       : []),
   ]
 })
@@ -482,7 +482,7 @@ watch(doneCount, (n, before) => {
 })
 
 function open(href: string) {
-  if (href.startsWith('/watchtower/')) router.push(href.slice('/watchtower'.length))
+  if (href.startsWith('/defender/')) router.push(href.slice('/defender'.length))
   else window.open(href, '_blank')
 }
 async function copy(text: string) {

@@ -1,4 +1,4 @@
-<!-- The live code scan: each file appears as Watchtower reads it on the server, with how many API
+<!-- The live code scan: each file appears as Frappe Defender reads it on the server, with how many API
 methods it has and what it found. Files come over the realtime socket; the reply fills any gaps. -->
 <template>
   <Dialog v-model:open="open" :title="finished ? 'Code scan done' : 'Reading your custom apps'" icon="lucide-file-search" size="xl" :dismissible="finished || !!error">
@@ -128,7 +128,7 @@ async function start(openBefore = 0) {
   before.value = openBefore
   open.value = true
   const socket = getSocket()
-  socket.on('watchtower_code_scan', onFile)
+  socket.on('frappe_defender_code_scan', onFile)
   await whenConnected()
   try {
     const res = await scan.submit()
@@ -139,7 +139,7 @@ async function start(openBefore = 0) {
   } catch (e: any) {
     error.value = e?.messages?.[0] || e?.message || 'The scan could not run.'
   } finally {
-    socket.off('watchtower_code_scan', onFile)
+    socket.off('frappe_defender_code_scan', onFile)
   }
 }
 

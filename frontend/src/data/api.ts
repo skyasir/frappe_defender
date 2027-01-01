@@ -1,6 +1,6 @@
 import { useCall } from 'frappe-ui'
 
-const base = '/api/v2/method/watchtower'
+const base = '/api/v2/method/frappe_defender'
 
 export function useDashboard() {
   return useCall<any>({ url: `${base}.api.dashboard.get_dashboard`, method: 'GET', cacheKey: 'sg-dashboard' })
@@ -28,7 +28,7 @@ export function useAction<T = any>(path: string) {
 
 export const boot = {
   site: (window as any).site_name || window.location.hostname,
-  user: (window as any).watchtower_user?.full_name || '',
-  email: (window as any).watchtower_user?.name || '',
-  image: (window as any).watchtower_user?.user_image || '',
+  user: (window as any).frappe_defender_user?.full_name || '',
+  email: (window as any).frappe_defender_user?.name || '',
+  image: (window as any).frappe_defender_user?.user_image || '',
 }
