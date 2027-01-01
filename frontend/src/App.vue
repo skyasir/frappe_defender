@@ -12,7 +12,7 @@
             :suffix="openAlerts ? String(openAlerts) : undefined"
           />
           <SidebarItem
-            label="What to fix"
+            label="Security checks"
             icon="lucide-list-checks"
             :route="{ name: 'Checks' }"
             :suffix="toFix ? String(toFix) : undefined"

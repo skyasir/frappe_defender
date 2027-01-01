@@ -150,26 +150,28 @@
           v-for="(a, i) in actions"
           :key="i"
           class="flex flex-wrap items-center gap-4 rounded-lg border px-5 py-4"
-          :class="done[i] ? 'border-outline-green-2 bg-surface-green-1' : 'border-outline-gray-2'"
+          :class="isDone(i) ? 'border-outline-green-2 bg-surface-green-1' : 'border-outline-gray-2'"
         >
           <span
             class="flex size-10 shrink-0 items-center justify-center rounded-lg"
-            :class="done[i] ? 'bg-surface-green-3 text-ink-green-6' : 'bg-surface-gray-2 text-ink-gray-6'"
+            :class="isDone(i) ? 'bg-surface-green-3 text-ink-green-6' : 'bg-surface-gray-2 text-ink-gray-6'"
           >
-            <span class="size-5" :class="done[i] ? 'lucide-check' : a.icon" aria-hidden="true" />
+            <span class="size-5" :class="isDone(i) ? 'lucide-check' : a.icon" aria-hidden="true" />
           </span>
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span class="text-base font-medium text-ink-gray-9" :class="done[i] && 'line-through decoration-ink-gray-4'">{{ a.title }}</span>
+            <span class="text-base font-medium text-ink-gray-9" :class="isDone(i) && 'line-through decoration-ink-gray-4'">{{ a.title }}</span>
             <span v-if="a.text" class="text-sm text-ink-gray-6">{{ a.text }}</span>
           </div>
           <div class="flex shrink-0 items-center gap-2">
             <Button v-if="a.report && onFrappeCloud" :label="alert.reported_on ? 'Reported' : 'Report to Frappe'" icon-left="lucide-life-buoy" @click="openReport(alert.name)" />
             <Button v-else-if="a.href" :label="a.hrefLabel" icon-right="lucide-arrow-up-right" @click="open(a.href)" />
             <Button
-              :label="done[i] ? 'Done' : 'Mark done'"
-              :icon-left="done[i] ? 'lucide-check' : undefined"
-              :variant="done[i] ? 'subtle' : i === nextStep ? 'solid' : 'subtle'"
-              :theme="done[i] ? 'green' : 'gray'"
+              :label="a.autoDone ? 'Done' : isDone(i) ? 'Done' : 'Mark done'"
+              :icon-left="isDone(i) ? 'lucide-check' : undefined"
+              :variant="isDone(i) ? 'subtle' : i === nextStep ? 'solid' : 'subtle'"
+              :theme="isDone(i) ? 'green' : 'gray'"
+              :disabled="a.autoDone"
+              :tooltip="a.autoDone ? 'Watchtower sees this is done' : undefined"
               @click="toggle(i)"
             />
           </div>
@@ -294,7 +296,7 @@ const tags = computed(() => {
 })
 
 // ----- Respond -----
-type Action = { title: string; text?: string; icon: string; href?: string; hrefLabel?: string; report?: boolean }
+type Action = { title: string; text?: string; icon: string; href?: string; hrefLabel?: string; report?: boolean; autoDone?: boolean }
 
 // Where each kind of step is done in Desk.
 const PLACES: [RegExp, Omit<Action, 'title'>][] = [
@@ -302,7 +304,7 @@ const PLACES: [RegExp, Omit<Action, 'title'>][] = [
   [/api key/i, { icon: 'lucide-key-round', href: '/desk/user', hrefLabel: 'Users with keys' }],
   [/user|role/i, { icon: 'lucide-user-x', href: '/desk/user?enabled=1', hrefLabel: 'Open users' }],
   [/script|webhook|oauth/i, { icon: 'lucide-webhook', href: '/desk/webhook', hrefLabel: 'Open webhooks' }],
-  [/password|2fa/i, { icon: 'lucide-lock', href: '/desk/system-settings', hrefLabel: 'System Settings' }],
+  [/password|2fa/i, { icon: 'lucide-lock', href: '/watchtower/checks?category=Login', hrefLabel: 'Login checks' }],
   [/rotate|encryption/i, { icon: 'lucide-refresh-cw', href: '/watchtower/secrets', hrefLabel: 'Open Secrets' }],
 ]
 
@@ -320,6 +322,25 @@ const UNDO: Record<string, string> = {
   'Password Spraying': 'Block the IP at your firewall or in Frappe Cloud',
 }
 
+// Live progress the scan can see (admins who changed their password, keys rotated, API keys left).
+// A step whose every live part is done ticks itself.
+const recovery = computed<any[]>(() => dashboard.data?.recovery?.steps || [])
+const LIVE: [RegExp, RegExp][] = [
+  [/api key/i, /api key/i],
+  [/password/i, /password/i],
+  [/rotate/i, /rotate/i],
+]
+function withLive(a: Action): Action {
+  const match = LIVE.find(([re]) => re.test(a.title))
+  const live = match ? recovery.value.filter((r) => match[1].test(r.label)) : []
+  if (!live.length) return a
+  return {
+    ...a,
+    text: [a.text, ...live.map((r) => r.detail)].filter(Boolean).map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(' '),
+    autoDone: live.every((r) => r.status === 'done'),
+  }
+}
+
 const actions = computed<Action[]>(() => {
   const a = alert.value
   if (!a) return []
@@ -328,14 +349,14 @@ const actions = computed<Action[]>(() => {
       const [title, ...rest] = s.split(/(?<=\.)\s+|\s+\((?=.*\)\.?$)/)
       const place = PLACES.find(([re]) => re.test(s))?.[1] || { icon: 'lucide-circle-dot' }
       const text = rest.join(' ').replace(/\)\.?$/, '').trim()
-      return { title: title.replace(/\.$/, ''), text: text ? text[0].toUpperCase() + text.slice(1) : undefined, ...place }
+      return withLive({ title: title.replace(/\.$/, ''), text: text ? text[0].toUpperCase() + text.slice(1) : undefined, ...place })
     })
   }
   return [
     { title: 'Check whether this was you or someone you trust', text: a.user ? `Done by ${a.user}` : undefined, icon: 'lucide-search', href: docHref.value || undefined, hrefLabel: 'Open in Desk' },
     { title: UNDO[a.alert_type] || 'If nobody you trust made this change, undo it', icon: 'lucide-undo-2', href: docHref.value || undefined, hrefLabel: 'Open in Desk' },
     ...(['Critical', 'High'].includes(a.severity)
-      ? [{ title: 'If it was not you, change the admin passwords and turn on 2FA', icon: 'lucide-lock', href: '/desk/system-settings', hrefLabel: 'System Settings' }]
+      ? [withLive({ title: 'If it was not you, change the admin passwords and turn on 2FA', icon: 'lucide-lock', href: '/watchtower/checks?category=Login', hrefLabel: 'Login checks' })]
       : []),
   ]
 })
@@ -344,8 +365,9 @@ const actions = computed<Action[]>(() => {
 const key = computed(() => `watchtower_done_${alert.value?.name}`)
 const done = ref<boolean[]>([])
 watch(key, (k) => (done.value = JSON.parse(localStorage.getItem(k) || '[]')), { immediate: true })
-const nextStep = computed(() => actions.value.findIndex((_, i) => !done.value[i]))
-const doneCount = computed(() => actions.value.filter((_, i) => done.value[i]).length)
+const isDone = (i: number) => !!(done.value[i] || actions.value[i]?.autoDone)
+const nextStep = computed(() => actions.value.findIndex((_, i) => !isDone(i)))
+const doneCount = computed(() => actions.value.filter((_, i) => isDone(i)).length)
 function toggle(i: number) {
   const next = [...done.value]
   next[i] = !next[i]
@@ -354,7 +376,8 @@ function toggle(i: number) {
 }
 
 function open(href: string) {
-  window.open(href, href.startsWith('/watchtower') ? '_self' : '_blank')
+  if (href.startsWith('/watchtower/')) router.push(href.slice('/watchtower'.length))
+  else window.open(href, '_blank')
 }
 async function copy(text: string) {
   await navigator.clipboard.writeText(text)
