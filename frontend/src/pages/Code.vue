@@ -1,0 +1,130 @@
+<template>
+  <PageHeader>
+    <PageHeaderTitle title="App code" />
+    <Button label="Scan code" icon-left="lucide-scan-line" variant="solid" :loading="scanCall.loading" @click="scan" />
+  </PageHeader>
+
+  <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 p-5">
+    <p class="text-base text-ink-gray-6">
+      Watchtower reads the Python in your custom apps and points at code that can let people in: SQL built from strings,
+      methods anyone can call, missing permission checks and secrets in the code. It runs after every deploy and
+      alerts you when new code adds one.
+      <span v-if="code.data" class="text-ink-gray-5">
+        Scanned {{ code.data.scanned_on ? timeAgo(code.data.scanned_on) : 'never' }}:
+        {{ code.data.apps.length ? code.data.apps.join(', ') : 'no custom apps' }}.
+      </span>
+    </p>
+
+    <TabButtons v-model="tab" :options="tabs" class="self-start" />
+
+    <div v-if="code.loading && !code.data" class="flex justify-center py-16">
+      <LoadingIndicator class="size-6 text-ink-gray-5" />
+    </div>
+    <div v-else-if="!groups.length" class="rounded-7 border border-outline-gray-2 p-10 text-center text-base text-ink-gray-6">
+      {{ emptyText }}
+    </div>
+
+    <section v-for="g in groups" :key="g.app" class="flex flex-col gap-2">
+      <h2 class="flex items-center gap-2 text-lg-medium text-ink-gray-8">
+        <span class="lucide-package size-4 text-ink-gray-5" aria-hidden="true" />
+        {{ g.app }}
+        <span class="text-base text-ink-gray-5">{{ g.rows.length }}</span>
+      </h2>
+      <div class="flex flex-col divide-y divide-outline-gray-1 rounded-7 border border-outline-gray-2">
+        <article v-for="f in g.rows" :key="f.name">
+          <div class="flex items-center gap-2 px-4 py-3">
+            <button
+              class="flex min-w-0 flex-1 items-center gap-3 text-start"
+              :aria-expanded="open.has(f.name)"
+              @click="toggle(f.name)"
+            >
+              <span
+                class="lucide-chevron-right size-4 shrink-0 text-ink-gray-5 transition-transform"
+                :class="open.has(f.name) && 'rotate-90'"
+                aria-hidden="true"
+              />
+              <Badge class="w-16 shrink-0 justify-center" :theme="severityTheme[f.severity]" :label="f.severity" />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-base text-ink-gray-9">{{ rule(f).title }}</span>
+                <span class="block truncate text-sm text-ink-gray-5">
+                  <span class="font-mono">{{ f.path }}:{{ f.line }}</span><span v-if="f.function"> · {{ f.function }}()</span>
+                </span>
+              </span>
+            </button>
+            <span v-if="f.status === 'Fixed' && f.fixed_on" class="shrink-0 text-sm text-ink-gray-5">Fixed {{ timeAgo(f.fixed_on) }}</span>
+            <Button
+              v-else
+              :label="f.status === 'Open' ? 'Ignore' : 'Reopen'"
+              variant="ghost"
+              @click="setStatus(f, f.status === 'Open' ? 'Ignored' : 'Open')"
+            />
+          </div>
+          <div v-if="open.has(f.name)" class="flex flex-col gap-2 pb-4 pl-11 pr-4">
+            <pre
+              v-if="f.snippet"
+              class="overflow-x-auto rounded-5 bg-surface-gray-2 px-3 py-2 font-mono text-sm text-ink-gray-8"
+            >{{ f.snippet }}</pre>
+            <p v-if="f.detail" class="text-p-sm text-ink-gray-6">{{ f.detail }}.</p>
+            <p class="text-p-sm text-ink-gray-7"><span class="text-ink-gray-9">Why it matters: </span>{{ rule(f).why }}</p>
+            <p class="text-p-sm text-ink-gray-7"><span class="text-ink-gray-9">How to fix: </span>{{ rule(f).fix }}</p>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { Badge, Button, LoadingIndicator, PageHeader, PageHeaderTitle, TabButtons, toast } from 'frappe-ui'
+import { useAction, useCode } from '@/data/api'
+import { severityTheme, timeAgo } from '@/data/format'
+
+const code = useCode()
+onMounted(() => code.reload())
+const findings = computed<any[]>(() => code.data?.findings || [])
+const rule = (f: any) => code.data?.rules?.[f.rule] || { title: f.rule, why: '', fix: '' }
+
+const tab = ref('Open')
+// The worst finding starts open; the rest open on click.
+const open = reactive(new Set<string>())
+function toggle(name: string) {
+  open.has(name) ? open.delete(name) : open.add(name)
+}
+watch(
+  () => code.data,
+  (d, before) => {
+    const first = d?.findings?.find((f: any) => f.status === 'Open')
+    if (first && !before) open.add(first.name)
+  },
+  { immediate: true },
+)
+const count = (status: string) => findings.value.filter((f) => f.status === status).length
+const tabs = computed(() => ['Open', 'Ignored', 'Fixed'].map((s) => ({ label: `${s} (${count(s)})`, value: s })))
+const groups = computed(() => {
+  const byApp: Record<string, any[]> = {}
+  for (const f of findings.value.filter((f) => f.status === tab.value)) (byApp[f.app] ||= []).push(f)
+  return Object.entries(byApp).map(([app, rows]) => ({ app, rows }))
+})
+const emptyText = computed(() =>
+  tab.value === 'Open'
+    ? 'Nothing risky found in your custom apps.'
+    : tab.value === 'Ignored'
+      ? 'No ignored findings.'
+      : 'Findings you fix in the code show up here after the next scan.',
+)
+
+const scanCall = useAction('code_scan.scan_code')
+async function scan() {
+  const result = await scanCall.submit({})
+  await code.reload()
+  toast.success(result?.open ? `${result.open} open findings` : 'No open findings')
+}
+
+const statusCall = useAction('code_scan.set_status')
+async function setStatus(f: any, status: string) {
+  await statusCall.submit({ name: f.name, status })
+  toast.success(status === 'Ignored' ? 'Finding ignored' : 'Finding reopened')
+  await code.reload()
+}
+</script>

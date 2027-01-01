@@ -34,6 +34,9 @@ website_route_rules = [
 app_include_js = "/assets/watchtower/js/watchtower_desk.js"
 
 after_install = "watchtower.install.after_install"
+before_uninstall = "watchtower.install.before_uninstall"
+# After a deploy, scan the custom apps' code again and alert on new holes.
+after_migrate = ["watchtower.code_scan.after_migrate"]
 
 # Awesome Bar (v16): "security", "scan", "secret" and "alert" jump straight to Watchtower.
 awesomebar_search = ["watchtower.search.awesomebar_results"]

@@ -11,12 +11,14 @@ from frappe.utils import add_to_date, cint, now_datetime
 
 from watchtower.alerts import raise_alert
 from watchtower.detectors import actor, ip, skip
+from watchtower.utils import never_blocks
 
 OPEN_ROLES = {"Guest", "All"}
 WRITE_PERMS = ("write", "create", "delete", "submit", "cancel", "import")
 SPRAY_WINDOW, SPRAY_USERS = 10, 5
 
 
+@never_blocks
 def custom_docperm_on_update(doc, method=None):
 	if skip("alert_on_permissions") or doc.role not in OPEN_ROLES:
 		return
@@ -39,6 +41,7 @@ def custom_docperm_on_update(doc, method=None):
 	)
 
 
+@never_blocks
 def activity_log_after_insert(doc, method=None):
 	if doc.operation == "Impersonate":
 		_impersonation(doc)

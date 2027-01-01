@@ -21,3 +21,26 @@ def after_install():
 	if not frappe.in_test:
 		frappe.enqueue("watchtower.secret_inventory.refresh", queue="long", enqueue_after_commit=True)
 		frappe.enqueue("watchtower.tasks.run_scan", queue="long", enqueue_after_commit=True)
+
+
+def before_uninstall():
+	"""Removing Watchtower ends the monitoring, so tell the alert channels first."""
+	from watchtower.alerts import raise_alert
+	from watchtower.detectors import actor, ip
+
+	try:
+		raise_alert(
+			"Settings Weakened",
+			"Critical",
+			f"Watchtower is being uninstalled from {frappe.local.site} by {actor()}",
+			details=(
+				"After this, nothing on this site watches for new admins, API keys, scripts or "
+				"webhooks. If you did not plan this, check who has System Manager and server access."
+			),
+			user=frappe.session.user,
+			ip_address=ip(),
+			deliver_now=True,
+		)
+	except Exception:
+		# Never stop an uninstall.
+		frappe.log_error(title="Watchtower: uninstall warning failed")

@@ -8,10 +8,12 @@ from frappe.utils import cint
 
 from watchtower.alerts import raise_alert
 from watchtower.detectors import actor, ip, skip
+from watchtower.utils import never_blocks
 
 WHY = "This code runs in users' browsers. Attackers use it to steal sessions and passwords."
 
 
+@never_blocks
 def client_script_on_update(doc, method=None):
 	if skip("alert_on_client_script") or not cint(doc.enabled):
 		return
@@ -32,6 +34,7 @@ def client_script_on_update(doc, method=None):
 	)
 
 
+@never_blocks
 def website_script_on_update(doc, method=None):
 	if skip("alert_on_client_script") or not doc.has_value_changed("javascript") or not doc.javascript:
 		return
@@ -46,6 +49,7 @@ def website_script_on_update(doc, method=None):
 	)
 
 
+@never_blocks
 def custom_html_block_on_update(doc, method=None):
 	if skip("alert_on_client_script") or not doc.script:
 		return

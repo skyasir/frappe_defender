@@ -6,6 +6,7 @@ const routes = [
   { path: '/alerts/:name', name: 'Alert', component: () => import('@/pages/AlertDetail.vue') },
   { path: '/checks', name: 'Checks', component: () => import('@/pages/Checks.vue') },
   { path: '/access', name: 'Access', component: () => import('@/pages/Access.vue') },
+  { path: '/code', name: 'Code', component: () => import('@/pages/Code.vue') },
   { path: '/secrets', name: 'Secrets', component: () => import('@/pages/Secrets.vue') },
   { path: '/settings', name: 'Settings', component: () => import('@/pages/Settings.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/' },

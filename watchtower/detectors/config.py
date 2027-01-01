@@ -8,6 +8,7 @@ from frappe.utils import cint
 
 from watchtower.alerts import raise_alert
 from watchtower.detectors import actor, ip, skip
+from watchtower.utils import never_blocks
 
 
 def _hours(value) -> int:
@@ -43,6 +44,7 @@ SYSTEM_SETTINGS_RULES = {
 }
 
 
+@never_blocks
 def system_settings_on_update(doc, method=None):
 	if skip("alert_on_settings_change"):
 		return
@@ -72,6 +74,7 @@ def system_settings_on_update(doc, method=None):
 	)
 
 
+@never_blocks
 def website_settings_on_update(doc, method=None):
 	if skip("alert_on_settings_change"):
 		return

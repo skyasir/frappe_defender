@@ -390,6 +390,35 @@ def alert_channel() -> Result:
 	)
 
 
+@check
+def custom_app_code() -> Result:
+	"""Reads what the last code scan found; the scan itself runs just before the checks."""
+	from watchtower.code_scan import summary
+
+	info = summary()
+	c = info["counts"]
+	serious = c["Critical"] + c["High"]
+	apps = ", ".join(info["apps"]) or "none"
+	if not info["apps"]:
+		detail = "No custom apps to scan."
+	elif not info["open"]:
+		detail = f"No open findings in {apps}."
+	else:
+		detail = (
+			f"{info['open']} open findings in {apps}: {c['Critical']} critical, {c['High']} high, "
+			f"{c['Medium']} medium, {c['Low']} low."
+		)
+	return Result(
+		"Custom app code",
+		"App code",
+		"Fail" if serious else ("Warn" if c["Medium"] else "Pass"),
+		"High",
+		detail,
+		"Open App code in Watchtower: each finding shows the line, why it is risky and how to fix it.",
+		"/watchtower/code",
+	)
+
+
 # ------------------------------------------------------------------ Scoring
 
 

@@ -33,6 +33,7 @@ SETTING_FIELDS = (
 	"alert_on_automation_burst",
 	"rotation_days",
 	"rotate_if_unchanged_since",
+	"code_scan_frappe_apps",
 )
 PASSWORD_FIELDS = ("telegram_bot_token",)
 ALERT_FIELDS = [

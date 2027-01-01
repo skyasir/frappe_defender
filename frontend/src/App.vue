@@ -27,6 +27,12 @@
             :suffix="flagged ? String(flagged) : undefined"
           />
           <SidebarItem
+            label="App code"
+            icon="lucide-file-code"
+            :route="{ name: 'Code' }"
+            :suffix="risky ? String(risky) : undefined"
+          />
+          <SidebarItem
             label="Secrets"
             icon="lucide-key-round"
             :route="{ name: 'Secrets' }"
@@ -103,7 +109,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AttackDialog from '@/components/AttackDialog.vue'
 import ReportDialog from '@/components/ReportDialog.vue'
 import ScanDialog from '@/components/ScanDialog.vue'
-import { boot, useAccess, useDashboard } from '@/data/api'
+import { boot, useAccess, useCode, useDashboard } from '@/data/api'
 
 const POLL_MS = 20_000
 const SEEN_KEY = 'watchtower_seen_attack'
@@ -120,6 +126,7 @@ const pages = [
   { name: 'Alerts', label: 'Alerts', icon: 'lucide-bell-ring' },
   { name: 'Checks', label: 'Security checks', icon: 'lucide-list-checks' },
   { name: 'Access', label: 'Access', icon: 'lucide-users' },
+  { name: 'Code', label: 'App code', icon: 'lucide-file-code' },
   { name: 'Secrets', label: 'Secrets', icon: 'lucide-key-round' },
   { name: 'Settings', label: 'Settings', icon: 'lucide-settings' },
 ]
@@ -178,6 +185,10 @@ const toFix = computed(() => (dashboard.data?.scan?.items || []).filter((i: any)
 const toRotate = computed(() => dashboard.data?.secrets?.rotate_now || 0)
 const access = useAccess()
 const flagged = computed(() => (access.data?.people || []).filter((p: any) => p.flag).length)
+const code = useCode()
+const risky = computed(
+  () => (code.data?.findings || []).filter((f: any) => f.status === 'Open' && ['Critical', 'High'].includes(f.severity)).length,
+)
 
 // Report to Frappe can be opened from any page.
 const reportOpen = ref(false)

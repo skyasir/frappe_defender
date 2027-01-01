@@ -25,8 +25,14 @@ def raise_alert(
 	ip_address: str | None = None,
 	reference_doctype: str | None = None,
 	reference_name: str | None = None,
+	also_notify: dict | None = None,
+	deliver_now: bool = False,
 ) -> str:
-	"""Insert a Security Alert and queue its delivery for after the current transaction commits."""
+	"""Insert a Security Alert and queue its delivery for after the current transaction commits.
+
+	`also_notify` adds channels from before a settings change (keys: emails, raven_bot,
+	raven_channel, telegram_chat_id), so someone who switches an alert channel off is still reported
+	on the old one. `deliver_now` sends it at once, for when the app is about to go away."""
 	alert = frappe.get_doc(
 		{
 			"doctype": "Security Alert",
@@ -41,10 +47,13 @@ def raise_alert(
 		}
 	).insert(ignore_permissions=True)
 
-	if not frappe.in_test:
+	if deliver_now and not frappe.in_test:
+		deliver(alert.name, also_notify=also_notify)
+	elif not frappe.in_test:
 		frappe.enqueue(
 			"watchtower.alerts.deliver",
 			alert=alert.name,
+			also_notify=also_notify,
 			queue="short",
 			enqueue_after_commit=True,
 		)
@@ -56,13 +65,15 @@ def raise_alert(
 	return alert.name
 
 
-def deliver(alert: str):
+def deliver(alert: str, also_notify: dict | None = None):
 	doc = frappe.get_doc("Security Alert", alert)
 	settings = get_settings()
 	text = _format(doc)
 	results: dict[str, str] = {}
+	old = also_notify or {}
 
 	recipients = split_lines(settings.alert_email_recipients) or sorted(system_manager_emails())
+	recipients = sorted(set(recipients) | set(old.get("emails") or []))
 	if recipients:
 		results["email"] = _try(
 			lambda: frappe.sendmail(
@@ -76,6 +87,9 @@ def deliver(alert: str):
 
 	if settings.raven_bot and settings.raven_channel:
 		results["raven"] = _try(lambda: _send_raven(settings.raven_bot, settings.raven_channel, doc, text))
+	old_raven = (old.get("raven_bot"), old.get("raven_channel"))
+	if all(old_raven) and old_raven != (settings.raven_bot, settings.raven_channel):
+		results["raven (old channel)"] = _try(lambda: _send_raven(*old_raven, doc, text))
 
 	token = settings.get_password("telegram_bot_token", raise_exception=False)
 	if token and settings.telegram_chat_id:
@@ -83,6 +97,13 @@ def deliver(alert: str):
 			lambda: _post(
 				f"https://api.telegram.org/bot{token}/sendMessage",
 				data={"chat_id": settings.telegram_chat_id, "text": text},
+			)
+		)
+	old_chat = old.get("telegram_chat_id")
+	if token and old_chat and old_chat != settings.telegram_chat_id:
+		results["telegram (old chat)"] = _try(
+			lambda: _post(
+				f"https://api.telegram.org/bot{token}/sendMessage", data={"chat_id": old_chat, "text": text}
 			)
 		)
 

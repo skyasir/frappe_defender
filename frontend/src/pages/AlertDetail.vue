@@ -70,7 +70,7 @@
             </div>
             <h1 class="text-xl font-semibold text-ink-gray-9">{{ alert.subject }}</h1>
             <p class="text-sm text-ink-gray-5">{{ timeAgo(alert.creation) }} · {{ alert.acknowledged ? 'checked' : 'not checked yet' }}</p>
-            <p v-if="parsed.summary" class="text-base text-ink-gray-7">{{ parsed.summary }}</p>
+            <p v-if="parsed.summary" class="whitespace-pre-line text-base text-ink-gray-7">{{ parsed.summary }}</p>
           </div>
           <Button class="shrink-0" label="Investigate" icon-right="lucide-arrow-right" variant="solid" :theme="alert.severity === 'Critical' ? 'red' : 'gray'" @click="go('investigate')" />
         </div>
@@ -249,9 +249,12 @@ const guide = computed(() => {
   return {
     alert: {
       icon: 'lucide-siren',
-      text: many
-        ? `Someone made ${changes.value.length} risky changes in a short time. Start here, then look at what they touched.`
-        : 'Watchtower caught a risky change. Check whether it was you or someone you trust.',
+      text:
+        alert.value?.alert_type === 'App Code'
+          ? 'New code on this site has patterns that often turn into security holes. Look at each one before someone else finds it.'
+          : many
+            ? `Someone made ${changes.value.length} risky changes in a short time. Start here, then look at what they touched.`
+            : 'Watchtower caught a risky change. Check whether it was you or someone you trust.',
     },
     investigate: {
       icon: 'lucide-search',
@@ -414,6 +417,13 @@ const actions = computed<Action[]>(() => {
         const text = rest.join(' ').replace(/\)\.?$/, '').trim()
         return withLive({ title: title.replace(/\.$/, ''), text: text ? text[0].toUpperCase() + text.slice(1) : undefined, ...place })
       })
+  }
+  if (a.alert_type === 'App Code') {
+    return [
+      { title: 'Read each finding on App code', text: 'Each one shows the line, why it is risky and how to write it safely.', icon: 'lucide-file-code', href: '/watchtower/code', hrefLabel: 'Open App code' },
+      { title: 'Fix the code, or ignore a finding you have checked', text: 'Send the list to whoever maintains the app. Fix Critical and High first.', icon: 'lucide-wrench' },
+      { title: 'Deploy the fix', text: 'The next scan marks fixed findings as Fixed, and alerts again only on new ones.', icon: 'lucide-rocket' },
+    ]
   }
   const canUndo = undoable.value.length > 0
   return [
