@@ -118,7 +118,7 @@ yarn build     # writes frappe_defender/public/frontend and frappe_defender/www/
 
 ```bash
 cd ~/frappe-bench
-bench get-app https://github.com/skyasir/watchtower
+bench get-app https://github.com/skyasir/frappe_defender
 bench --site your-site install-app frappe_defender
 ```
 
@@ -128,13 +128,13 @@ On Frappe Cloud, add the app to your bench from its GitHub URL, deploy, and inst
 
 ### Moving from Watchtower
 
-Frappe Defender used to be called Watchtower (release [v0.1.0](https://github.com/skyasir/watchtower/releases/tag/v0.1.0) is the last one under that name). Installing Frappe Defender on a site that has Watchtower takes over its alerts, scans, secrets, findings, blocked methods and settings, including the Telegram token and the fingerprint salt.
+Frappe Defender used to be called Watchtower (release [v0.1.0](https://github.com/skyasir/frappe_defender/releases/tag/v0.1.0) is the last one under that name). Installing Frappe Defender on a site that has Watchtower takes over its alerts, scans, secrets, findings, blocked methods and settings, including the Telegram token and the fingerprint salt.
 
 ```bash
 cd ~/frappe-bench
 # Take the old app off the bench. Don't use `bench remove-app`: it uninstalls from every site first.
 sed -i.bak '/^watchtower$/d' sites/apps.txt && rm -rf apps/watchtower && ./env/bin/pip uninstall -y watchtower
-bench get-app https://github.com/skyasir/watchtower
+bench get-app https://github.com/skyasir/frappe_defender
 bench --site your-site install-app frappe_defender
 bench --site your-site migrate
 bench restart
@@ -189,7 +189,7 @@ MIT. See [license.txt](license.txt).
 ---
 
 <p align="center">
-  <a href="https://yasirshaikh.in/?app=watchtower">
+  <a href="https://yasirshaikh.in/?app=frappe_defender">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://yasirshaikh.in/files/yasir-logo-on-dark.svg">
       <img src="https://yasirshaikh.in/files/yasir-logo.svg" alt="Yasir Shaikh" height="64">
@@ -199,6 +199,6 @@ MIT. See [license.txt](license.txt).
 
 <p align="center">
   Built by <a href="https://yasirshaikh.in/">Yasir Shaikh</a>, ERPNext consultant and Frappe developer.<br>
-  <a href="https://yasirshaikh.in/?app=watchtower">See this app on my portfolio</a>
+  <a href="https://yasirshaikh.in/?app=frappe_defender">See this app on my portfolio</a>
 </p>
 <!-- portfolio:end -->
