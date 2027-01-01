@@ -41,6 +41,7 @@ SECRET_NAME = re.compile(r"(api_?key|secret|passw(or)?d|token|private_?key|clien
 SECRET_VALUE = re.compile(
 	r"(sk_live_[0-9a-zA-Z]{16,}|AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{30,}|xox[abps]-[0-9A-Za-z-]{20,}|AIza[0-9A-Za-z_-]{35})"
 )
+VALUES_NOTE = "Values are passed separately; check that only fixed text is pasted into the SQL"
 PLACEHOLDER = re.compile(r"^(x+|\*+|your[_ -]|changeme|example|test|dummy|<|\{)", re.I)
 
 RULES = {
@@ -56,7 +57,7 @@ RULES = {
 	},
 	"missing-permission-check": {
 		"title": "Skips permissions without checking the caller",
-		"why": "Any signed-in user, even a website user, can call this method, and it acts with ignore_permissions. That lets them read or change records their role does not allow.",
+		"why": "Whoever can call this method acts with ignore_permissions, so they can read or change records their role does not allow. Without a check, that can be any signed-in user, even a website user.",
 		"fix": "Check first: frappe.only_for('Role'), doc.check_permission('write') or frappe.has_permission(...). Then drop ignore_permissions if you can.",
 	},
 	"code-from-input": {
@@ -213,7 +214,17 @@ def scan_source(source: str, app: str, path: str) -> list[Finding]:
 			detail = "It writes data" + (" and skips permissions" if skips_perms else "") if severity == "High" else "Read-only"
 			add("guest-api", severity, fn, name, detail)
 		elif skips_perms and not checks:
-			add("missing-permission-check", "High", fn, name)
+			if fn.args.args and fn.args.args[0].arg == "self":
+				# A whitelisted document method: Frappe checks read permission on the document first.
+				add(
+					"missing-permission-check",
+					"Medium",
+					fn,
+					name,
+					"Frappe checks read permission on the document first, so anyone who can read it can run this",
+				)
+			else:
+				add("missing-permission-check", "High", fn, name)
 
 		for c in calls:
 			what = _attr_name(c.func)
@@ -237,12 +248,15 @@ def scan_source(source: str, app: str, path: str) -> list[Finding]:
 			fn = inside.get(id(c))
 			in_api = fn is not None and _whitelist(fn) is not None
 			params = {a.arg for a in fn.args.args + fn.args.kwonlyargs} - {"self"} if fn else set()
+			# Values passed separately (%(name)s) and only fixed text pasted in is the usual safe way
+			# to build a WHERE clause, so it is a reminder to check, not an alarm.
+			has_values = len(c.args) > 1 or any(k.arg == "values" for k in c.keywords)
 			if in_api and _names_in(pasted) & params:
 				severity, detail = "Critical", "The method's own arguments go into the SQL"
 			elif in_api:
-				severity, detail = "High", "Inside an API method"
+				severity, detail = ("Medium", VALUES_NOTE) if has_values else ("High", "Inside an API method")
 			else:
-				severity, detail = "Medium", ""
+				severity, detail = ("Low", VALUES_NOTE) if has_values else ("Medium", "")
 			add("sql-injection", severity, c, fn.name if fn else "", detail)
 
 	for node in ast.walk(tree):

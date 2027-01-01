@@ -75,12 +75,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { Badge, Button, LoadingIndicator, PageHeader, PageHeaderTitle, TabButtons, toast } from 'frappe-ui'
 import { useAction, useCode } from '@/data/api'
 import { severityTheme, timeAgo } from '@/data/format'
 
-const code = useCode()
+// The sidebar count reads the same list, so both update together.
+const code = inject<ReturnType<typeof useCode>>('code') || useCode()
 onMounted(() => code.reload())
 const findings = computed<any[]>(() => code.data?.findings || [])
 const rule = (f: any) => code.data?.rules?.[f.rule] || { title: f.rule, why: '', fix: '' }

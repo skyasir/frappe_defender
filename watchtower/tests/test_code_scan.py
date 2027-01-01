@@ -66,6 +66,34 @@ class TestRules(IntegrationTestCase):
 		)
 		self.assertEqual(found["sql-injection"], "Medium")
 
+	def test_fixed_where_clause_with_values_is_low(self):
+		found = rules(
+			"""
+			import frappe
+			def execute(filters):
+				conditions = ["docstatus = 1"]
+				if filters.get("status"):
+					conditions.append("status = %(status)s")
+				return frappe.db.sql(
+					"select name from tabToDo where {0}".format(" and ".join(conditions)), filters, as_dict=True
+				)
+			"""
+		)
+		self.assertEqual(found["sql-injection"], "Low")
+
+	def test_document_method_is_medium(self):
+		found = rules(
+			"""
+			import frappe
+			from frappe.model.document import Document
+			class Shipment(Document):
+				@frappe.whitelist()
+				def build_pack(self):
+					frappe.get_doc({"doctype": "File"}).insert(ignore_permissions=True)
+			"""
+		)
+		self.assertEqual(found["missing-permission-check"], "Medium")
+
 	def test_guest_method_that_writes_is_high(self):
 		found = rules(
 			"""

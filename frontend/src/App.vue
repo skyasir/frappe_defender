@@ -186,6 +186,7 @@ const toRotate = computed(() => dashboard.data?.secrets?.rotate_now || 0)
 const access = useAccess()
 const flagged = computed(() => (access.data?.people || []).filter((p: any) => p.flag).length)
 const code = useCode()
+provide('code', code)
 const risky = computed(
   () => (code.data?.findings || []).filter((f: any) => f.status === 'Open' && ['Critical', 'High'].includes(f.severity)).length,
 )
