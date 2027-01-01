@@ -220,15 +220,12 @@ class TestRawSqlRule(IntegrationTestCase):
 		self.assertEqual(found, {"raw-sql": "Low"})
 
 
-class TestFrappeGuidelines(IntegrationTestCase):
+class TestGuidanceFindings(IntegrationTestCase):
 	def scan(self, code):
 		return {
 			f.rule: (f.severity, f.detail)
 			for f in code_scan.scan_source(dedent(code), "leaky_app", "leaky_app/api.py")
 		}
-
-	def test_every_rule_belongs_to_a_guideline(self):
-		self.assertEqual(set(code_scan.GUIDELINE_OF), set(code_scan.RULES))
 
 	def test_internal_raw_sql_is_pointed_out(self):
 		found = self.scan(

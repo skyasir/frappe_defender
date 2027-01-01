@@ -130,71 +130,6 @@ class Finding:
 		self.fingerprint = hashlib.sha1(raw.encode()).hexdigest()
 
 
-# Frappe's coding guidelines each rule checks, so the App code page can show which ones an app
-# follows. Sources: the ERPNext Code Security Guidelines and the Frappe database API docs.
-SECURITY_GUIDE = "https://github.com/frappe/erpnext/wiki/Code-Security-Guidelines"
-DATABASE_GUIDE = "https://docs.frappe.io/framework/user/en/api/database"
-GUIDELINES = [
-	{
-		"id": "orm",
-		"title": "Use the ORM, not raw SQL",
-		"text": "frappe.get_list, get_all, db.get_value, db.set_value and frappe.qb instead of frappe.db.sql. If SQL stays, pass values as parameters.",
-		"rules": ["sql-injection", "raw-sql-in-api", "raw-sql"],
-		"source": DATABASE_GUIDE,
-	},
-	{
-		"id": "permissions",
-		"title": "Check permissions, never skip them",
-		"text": "frappe.has_permission, doc.check_permission or frappe.only_for before any ignore_permissions, and frappe.get_list for what users read.",
-		"rules": ["missing-permission-check"],
-		"source": SECURITY_GUIDE,
-	},
-	{
-		"id": "guest",
-		"title": "Open methods to guests only when needed",
-		"text": "allow_guest=True only for methods visitors must call, with every argument checked and a rate limit.",
-		"rules": ["guest-api"],
-		"source": SECURITY_GUIDE,
-	},
-	{
-		"id": "types",
-		"title": "Type-hint whitelisted arguments",
-		"text": "Frappe checks the hints, so a caller cannot send a list or dict where text is expected.",
-		"rules": ["missing-type-hints"],
-		"source": SECURITY_GUIDE,
-	},
-	{
-		"id": "code",
-		"title": "Never run code from a request",
-		"text": "No eval, exec or shell commands on request data. frappe.safe_eval only with fixed globals.",
-		"rules": ["code-from-input"],
-		"source": SECURITY_GUIDE,
-	},
-	{
-		"id": "documents",
-		"title": "Build documents field by field",
-		"text": "frappe.new_doc and set the fields you expect, instead of frappe.get_doc(request data).",
-		"rules": ["mass-assignment"],
-		"source": SECURITY_GUIDE,
-	},
-	{
-		"id": "urls",
-		"title": "Fetch only URLs you trust",
-		"text": "Check the host against an allow-list before the server requests a URL from the caller.",
-		"rules": ["ssrf"],
-		"source": SECURITY_GUIDE,
-	},
-	{
-		"id": "secrets",
-		"title": "Keep secrets out of the code",
-		"text": "Keys and passwords go in site_config.json (frappe.conf) or Password fields.",
-		"rules": ["hardcoded-secret"],
-		"source": SECURITY_GUIDE,
-	},
-]
-GUIDELINE_OF = {rule: g for g in GUIDELINES for rule in g["rules"]}
-
-
 # ------------------------------------------------------------------ Reading code
 
 
@@ -657,20 +592,6 @@ IMPACT = {
 }
 
 
-def guideline_counts(open_rows: list | None = None) -> list[dict]:
-	"""Each Frappe guideline with how many open findings break it (0 means followed)."""
-	if open_rows is None:
-		open_rows = frappe.get_all(FINDING, filters={"status": "Open"}, fields=["rule", "severity"])
-	return [
-		{
-			**g,
-			"open": sum(r.rule in g["rules"] for r in open_rows),
-			"serious": sum(r.rule in g["rules"] and r.severity in ("Critical", "High") for r in open_rows),
-		}
-		for g in GUIDELINES
-	]
-
-
 def _impact(rule: str, reach: str) -> str:
 	who = {
 		"internet": "Anyone on the internet",
@@ -786,8 +707,6 @@ def get_findings() -> dict:
 	return {
 		"findings": rows,
 		"rules": RULES,
-		"guidelines": guideline_counts(open_rows),
-		"guideline_of": {rule: g["id"] for rule, g in GUIDELINE_OF.items()},
 		"apps": apps_to_scan(),
 		"scanned_on": get_settings().get("code_scanned_on"),
 		"facts": {
@@ -941,4 +860,4 @@ def scan_code_live() -> dict:
 		frappe.publish_realtime("watchtower_code_scan", item, user=user)
 
 	result = run(on_file=on_file)
-	return {**result, **totals, "files_with_findings": files, "guidelines": guideline_counts()}
+	return {**result, **totals, "files_with_findings": files}
