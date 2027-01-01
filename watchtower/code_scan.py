@@ -869,7 +869,6 @@ def get_finding(name: str) -> dict:
 			)
 		},
 		"rule": rule,
-		"guideline": GUIDELINE_OF.get(f.rule),
 		"impact": _impact(f.rule, f.reach or "none"),
 		"endpoint": f"/api/method/{f.method}" if f.method else "",
 		"context": context,
