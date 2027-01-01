@@ -31,6 +31,7 @@ SETTING_FIELDS = (
 	"alert_on_data_exfiltration",
 	"alert_on_risky_files",
 	"alert_on_automation_burst",
+	"alert_on_injection",
 	"rotation_days",
 	"rotate_if_unchanged_since",
 	"code_scan_frappe_apps",

@@ -34,7 +34,17 @@ PERMISSION_CALLS = {
 	"validate_permission",
 	"raise_if_no_permission",
 }
-WRITE_CALLS = {"insert", "save", "submit", "cancel", "delete", "delete_doc", "set_value", "db_set", "rename_doc"}
+WRITE_CALLS = {
+	"insert",
+	"save",
+	"submit",
+	"cancel",
+	"delete",
+	"delete_doc",
+	"set_value",
+	"db_set",
+	"rename_doc",
+}
 RUN_CALLS = {"eval", "exec", "safe_eval", "system", "popen", "run", "call", "check_output", "Popen"}
 FETCH_CALLS = {"get", "post", "put", "request", "urlopen", "make_get_request", "make_post_request"}
 SECRET_NAME = re.compile(r"(api_?key|secret|passw(or)?d|token|private_?key|client_?secret)", re.I)
@@ -94,6 +104,10 @@ class Finding:
 	snippet: str = ""
 	detail: str = ""
 	fingerprint: str = field(default="")
+	# Who can call the code (internet, signed-in, readers, none), and the method path to block.
+	# Neither is part of the fingerprint: they describe the finding, they do not identify it.
+	reach: str = "none"
+	method: str = ""
 
 	def __post_init__(self):
 		raw = "|".join((self.app, self.rule, self.path, self.function, re.sub(r"\s+", " ", self.snippet)))
@@ -131,7 +145,8 @@ def _whitelist(fn) -> ast.AST | None:
 
 def _is_guest(decorator) -> bool:
 	return isinstance(decorator, ast.Call) and any(
-		k.arg == "allow_guest" and isinstance(k.value, ast.Constant) and k.value.value for k in decorator.keywords
+		k.arg == "allow_guest" and isinstance(k.value, ast.Constant) and k.value.value
+		for k in decorator.keywords
 	)
 
 
@@ -143,7 +158,10 @@ def _from_request(node, params: set[str]) -> bool:
 	"""True when the expression uses a function argument or the raw request."""
 	if _names_in(node) & params:
 		return True
-	return any(_dotted(n).endswith(("form_dict", "request.args", "request.data", "request.json")) for n in ast.walk(node))
+	return any(
+		_dotted(n).endswith(("form_dict", "request.args", "request.data", "request.json"))
+		for n in ast.walk(node)
+	)
 
 
 def _whole_doc_from_request(arg, params: set[str]) -> bool:
@@ -173,17 +191,37 @@ def _mask(line: str) -> str:
 
 
 def scan_source(source: str, app: str, path: str) -> list[Finding]:
+	return scan_file(source, app, path)[0]
+
+
+def _module(path: str) -> str:
+	"""leaky_app/api.py -> leaky_app.api, leaky_app/api/__init__.py -> leaky_app.api"""
+	module = path[:-3].replace(os.sep, ".").replace("/", ".")
+	return module[: -len(".__init__")] if module.endswith(".__init__") else module
+
+
+def scan_file(source: str, app: str, path: str) -> tuple[list[Finding], int]:
+	"""The findings in one file, and how many API methods it has."""
 	try:
 		tree = ast.parse(source)
 	except SyntaxError:
-		return []
+		return [], 0
 	lines = source.splitlines()
 	found: list[Finding] = []
 
 	def add(rule, severity, node, function="", detail="", secret=False):
 		text = lines[node.lineno - 1].strip() if 0 < node.lineno <= len(lines) else ""
 		found.append(
-			Finding(app, rule, severity, path, node.lineno, function, (_mask(text) if secret else text)[:240], detail)
+			Finding(
+				app,
+				rule,
+				severity,
+				path,
+				node.lineno,
+				function,
+				(_mask(text) if secret else text)[:240],
+				detail,
+			)
 		)
 
 	functions = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
@@ -191,6 +229,22 @@ def scan_source(source: str, app: str, path: str) -> list[Finding]:
 	for fn in functions:
 		for n in ast.walk(fn):
 			inside.setdefault(id(n), fn)
+
+	# Who can call each API method. Module-level functions are called at /api/method/<path>
+	# and can be blocked; document methods run through run_doc_method after a read check.
+	top_level = {id(n) for n in tree.body}
+	reach_of: dict[str, tuple[str, str]] = {}
+	api_count = 0
+	for fn in functions:
+		decorator = _whitelist(fn)
+		if decorator is None:
+			continue
+		api_count += 1
+		if fn.args.args and fn.args.args[0].arg == "self":
+			reach_of[fn.name] = ("readers", "")
+		else:
+			method = f"{_module(path)}.{fn.name}" if id(fn) in top_level else ""
+			reach_of[fn.name] = ("internet" if _is_guest(decorator) else "signed-in", method)
 
 	for fn in functions:
 		decorator = _whitelist(fn)
@@ -205,13 +259,19 @@ def scan_source(source: str, app: str, path: str) -> list[Finding]:
 		skips_perms = "ignore_permissions" in source_of_fn
 		checks = bool(called & PERMISSION_CALLS)
 		writes = bool(called & WRITE_CALLS) or any(
-			_attr_name(c.func) == "sql" and re.search(r"\b(insert|update|delete)\b", ast.unparse(c)[:200], re.I) for c in calls
+			_attr_name(c.func) == "sql"
+			and re.search(r"\b(insert|update|delete)\b", ast.unparse(c)[:200], re.I)
+			for c in calls
 		)
 		name = fn.name
 
 		if _is_guest(decorator):
 			severity = "High" if (writes or skips_perms) else "Low"
-			detail = "It writes data" + (" and skips permissions" if skips_perms else "") if severity == "High" else "Read-only"
+			detail = (
+				"It writes data" + (" and skips permissions" if skips_perms else "")
+				if severity == "High"
+				else "Read-only"
+			)
 			add("guest-api", severity, fn, name, detail)
 		elif skips_perms and not checks:
 			if fn.args.args and fn.args.args[0].arg == "self":
@@ -233,11 +293,24 @@ def scan_source(source: str, app: str, path: str) -> list[Finding]:
 				what in ("eval", "exec", "safe_eval") or _dotted(c.func).startswith(("os.", "subprocess."))
 			):
 				tainted = any(_from_request(a, params) for a in args)
-				add("code-from-input", "Critical" if tainted else "High", c, name, "Uses the method's arguments" if tainted else "")
+				add(
+					"code-from-input",
+					"Critical" if tainted else "High",
+					c,
+					name,
+					"Uses the method's arguments" if tainted else "",
+				)
 			elif what == "get_doc" and c.args and _whole_doc_from_request(c.args[0], params):
 				add("mass-assignment", "High" if skips_perms else "Medium", c, name)
-			elif what in FETCH_CALLS and _dotted(c.func).split(".")[0] in ("requests", "urllib", "frappe", "httpx") and c.args:
-				if _from_request(c.args[0], params) and _dotted(c.func) not in ("frappe.get", "frappe.form_dict.get"):
+			elif (
+				what in FETCH_CALLS
+				and _dotted(c.func).split(".")[0] in ("requests", "urllib", "frappe", "httpx")
+				and c.args
+			):
+				if _from_request(c.args[0], params) and _dotted(c.func) not in (
+					"frappe.get",
+					"frappe.form_dict.get",
+				):
 					add("ssrf", "High", c, name)
 
 	for c in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
@@ -260,7 +333,11 @@ def scan_source(source: str, app: str, path: str) -> list[Finding]:
 			add("sql-injection", severity, c, fn.name if fn else "", detail)
 
 	for node in ast.walk(tree):
-		if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+		if (
+			isinstance(node, ast.Assign)
+			and isinstance(node.value, ast.Constant)
+			and isinstance(node.value.value, str)
+		):
 			value = node.value.value
 			for target in node.targets:
 				if (
@@ -271,18 +348,30 @@ def scan_source(source: str, app: str, path: str) -> list[Finding]:
 				):
 					fn = inside.get(id(node))
 					add("hardcoded-secret", "High", node, fn.name if fn else "", secret=True)
-		elif isinstance(node, ast.Constant) and isinstance(node.value, str) and SECRET_VALUE.search(node.value):
+		elif (
+			isinstance(node, ast.Constant) and isinstance(node.value, str) and SECRET_VALUE.search(node.value)
+		):
 			fn = inside.get(id(node))
-			add("hardcoded-secret", "Critical", node, fn.name if fn else "", "Looks like a live provider key", secret=True)
+			add(
+				"hardcoded-secret",
+				"Critical",
+				node,
+				fn.name if fn else "",
+				"Looks like a live provider key",
+				secret=True,
+			)
 
 	# One finding per rule and line, the most severe.
 	unique = {}
 	for f in sorted(found, key=lambda f: SEVERITY_ORDER[f.severity]):
 		unique.setdefault((f.rule, f.line), f)
-	return list(unique.values())
+	for f in unique.values():
+		f.reach, f.method = reach_of.get(f.function, ("none", ""))
+	return list(unique.values()), api_count
 
 
-def scan_app(app: str) -> list[Finding]:
+def scan_app(app: str, on_file=None) -> list[Finding]:
+	"""``on_file(app, path, api_methods, findings)`` is told about each file as it is read."""
 	root = frappe.get_app_path(app)
 	base = os.path.dirname(root)
 	findings = []
@@ -295,9 +384,13 @@ def scan_app(app: str) -> list[Finding]:
 			try:
 				with open(full, encoding="utf-8") as fh:
 					source = fh.read()
-			except (OSError, UnicodeDecodeError):
+			except OSError, UnicodeDecodeError:
 				continue
-			findings += scan_source(source, app, os.path.relpath(full, base))
+			rel = os.path.relpath(full, base)
+			found, api_count = scan_file(source, app, rel)
+			findings += found
+			if on_file:
+				on_file(app, rel, api_count, found)
 	return findings
 
 
@@ -322,7 +415,7 @@ def apps_to_scan() -> list[str]:
 # ------------------------------------------------------------------ Keeping findings
 
 
-def run(alert_new: bool = True) -> dict:
+def run(alert_new: bool = True, on_file=None) -> dict:
 	"""Scan every custom app and bring the App Code Findings up to date.
 
 	Findings that are gone are marked Fixed. New ones raise one alert, except on the very first
@@ -337,11 +430,13 @@ def run(alert_new: bool = True) -> dict:
 	seen, new = set(), []
 	existing = {
 		r.fingerprint: r
-		for r in frappe.get_all(FINDING, fields=["name", "fingerprint", "status", "app"], filters={"app": ["in", apps or [""]]})
+		for r in frappe.get_all(
+			FINDING, fields=["name", "fingerprint", "status", "app"], filters={"app": ["in", apps or [""]]}
+		)
 	}
 	for app in apps:
 		try:
-			findings = scan_app(app)
+			findings = scan_app(app, on_file=on_file)
 		except Exception:
 			frappe.log_error(title=f"Watchtower could not scan {app}")
 			continue
@@ -359,7 +454,9 @@ def run(alert_new: bool = True) -> dict:
 				new.append(doc)
 	for fingerprint, row in existing.items():
 		if fingerprint not in seen and row.status == "Open":
-			frappe.db.set_value(FINDING, row.name, {"status": "Fixed", "fixed_on": now}, update_modified=False)
+			frappe.db.set_value(
+				FINDING, row.name, {"status": "Fixed", "fixed_on": now}, update_modified=False
+			)
 
 	frappe.db.set_single_value("Watchtower Settings", "code_scanned_on", now)
 	if new and alert_new and not first_scan:
@@ -391,8 +488,15 @@ def _alert(new: list) -> None:
 		subject = f"{len(guest)} new methods open to signed-out visitors in {', '.join(sorted({f.app for f in guest}))}"
 	else:
 		subject = f"{len(new)} new risky code findings in {', '.join(sorted({f.app for f in new}))}"
-	lines = ["A deploy or update added code Watchtower flags. Open App code in Watchtower for how to fix each one.", ""]
-	lines += [f"- {f.severity}: {RULES[f.rule]['title']}, {f.path}:{f.line}" + (f" ({f.function})" if f.function else "") for f in new[:20]]
+	lines = [
+		"A deploy or update added code Watchtower flags. Open App code in Watchtower for how to fix each one.",
+		"",
+	]
+	lines += [
+		f"- {f.severity}: {RULES[f.rule]['title']}, {f.path}:{f.line}"
+		+ (f" ({f.function})" if f.function else "")
+		for f in new[:20]
+	]
 	raise_alert(
 		"App Code",
 		"Critical" if worst.severity == "Critical" else "High" if serious else "Medium",
@@ -408,6 +512,114 @@ def after_migrate():
 	frappe.enqueue("watchtower.code_scan.run", queue="long", enqueue_after_commit=True)
 
 
+# ------------------------------------------------------------------ What a finding means
+
+IMPACT = {
+	"sql-injection": "Read any table (user emails, password hashes, API keys) or change and delete data.",
+	"guest-api": "Call the method without an account, as often as they like.",
+	"missing-permission-check": "Read or change records their role does not allow.",
+	"code-from-input": "Run any command on the server: read site_config.json, the database password and every file.",
+	"mass-assignment": "Set any field on the document, including owner, status, amounts and roles.",
+	"ssrf": "Make the server call internal addresses (cloud metadata, Redis, the database) and read the reply.",
+	"hardcoded-secret": "Use the key or password from anywhere, without touching this site.",
+}
+FSTRING = re.compile(r"""\bf(["'])(.*?)(?<!\\)\1""")
+HOLE = re.compile(r"""(['"]?)\{([A-Za-z_]\w*)\}\1""")
+
+
+def _impact(rule: str, reach: str) -> str:
+	who = {
+		"internet": "Anyone on the internet",
+		"signed-in": "Any signed-in user",
+		"readers": "Anyone who can read the document",
+	}
+	impact = IMPACT.get(rule, "")
+	if reach in who:
+		return f"{who[reach]} can {impact[0].lower()}{impact[1:]}"
+	return f"If request data reaches it, a caller could {impact[0].lower()}{impact[1:]}"
+
+
+def _fix_lines(rule: str, lines: list[str], line: int) -> list[dict]:
+	"""A suggested change, as diff rows, when the fix is mechanical. Otherwise empty: the rule's
+	advice says what to do."""
+	if not 0 < line <= len(lines):
+		return []
+	text = lines[line - 1]
+	indent = re.match(r"\s*", text).group(0)
+
+	def row(kind, value):
+		return {"type": kind, "text": value}
+
+	if rule == "sql-injection":
+		match = FSTRING.search(text)
+		if not match:
+			return []
+		names = []
+
+		def hole(m):
+			names.append(m.group(2))
+			return f"%({m.group(2)})s"
+
+		query = HOLE.sub(hole, match.group(2))
+		if not names or "{" in query:
+			return []
+		values = ", ".join(f'"{n}": {n}' for n in dict.fromkeys(names))
+		q = match.group(1)
+		fixed = text[: match.start()] + f"{q}{query}{q}, {{{values}}}" + text[match.end() :]
+		return [row("-", text), row("+", fixed)]
+	if rule == "guest-api":
+		for i in range(line - 2, max(line - 6, -1), -1):
+			if "allow_guest" in lines[i]:
+				fixed = re.sub(r"allow_guest\s*=\s*True\s*,?\s*", "", lines[i]).replace(", )", ")")
+				return [row("-", lines[i]), row("+", fixed)]
+		return []
+	if rule == "missing-permission-check":
+		body = lines[line] if line < len(lines) else indent + "\t"
+		body_indent = re.match(r"\s*", body).group(0) or indent + "\t"
+		check = (
+			'self.check_permission("write")'
+			if "(self" in text
+			else 'frappe.only_for("System Manager")  # the role that may do this'
+		)
+		return [row(" ", text), row("+", body_indent + check)]
+	if rule == "code-from-input" and re.search(r"\beval\(", text):
+		return [
+			row("-", text),
+			row("+", re.sub(r"\beval\(", "ast.literal_eval(", text)),
+			row(" ", indent + "# ast.literal_eval reads values (numbers, lists, dicts) and never runs code"),
+		]
+	if rule == "hardcoded-secret":
+		match = re.match(r"(\s*)([\w.]+)\s*=\s*[\"'].*[\"']\s*$", text)
+		if match:
+			key = match.group(2).split(".")[-1].lower()
+			return [
+				row("-", _mask(text)),
+				row("+", f'{match.group(1)}{match.group(2)} = frappe.conf.get("{key}")'),
+			]
+	return []
+
+
+def _context(app: str, path: str, line: int, rule: str) -> tuple[list[dict], list[str]]:
+	"""The lines around a finding, read from disk, and the whole file for the fix."""
+	try:
+		base = os.path.realpath(os.path.dirname(frappe.get_app_path(app)))
+		full = os.path.realpath(os.path.join(base, path))
+		if not full.startswith(base + os.sep) or not full.endswith(".py"):
+			return [], []
+		with open(full, encoding="utf-8") as fh:
+			lines = fh.read().splitlines()
+	except Exception:
+		return [], []
+	start, end = max(1, line - 4), min(len(lines), line + 4)
+	shown = []
+	for n in range(start, end + 1):
+		text = lines[n - 1]
+		if rule == "hardcoded-secret" or SECRET_VALUE.search(text):
+			text = _mask(text)
+		shown.append({"line": n, "text": text, "hit": n == line})
+	return shown, lines
+
+
 # ------------------------------------------------------------------ API for the app page
 
 
@@ -416,17 +628,49 @@ def get_findings() -> dict:
 	frappe.only_for("System Manager")
 	rows = frappe.get_all(
 		FINDING,
-		fields=["name", "app", "rule", "severity", "status", "path", "line", "function", "snippet", "detail", "first_seen", "fixed_on"],
+		fields=[
+			"name",
+			"app",
+			"rule",
+			"severity",
+			"status",
+			"path",
+			"line",
+			"function",
+			"reach",
+			"method",
+			"snippet",
+			"detail",
+			"first_seen",
+			"fixed_on",
+		],
 		limit=2000,
 	)
 	rows.sort(key=lambda r: (r.status != "Open", SEVERITY_ORDER.get(r.severity, 9), r.app, r.path, r.line))
 	from watchtower.utils import get_settings
 
+	blocked = set(frappe.get_all("Blocked Method", pluck="name"))
+	for r in rows:
+		r.blocked = bool(r.method and r.method in blocked)
+	open_rows = [r for r in rows if r.status == "Open"]
 	return {
 		"findings": rows,
 		"rules": RULES,
 		"apps": apps_to_scan(),
 		"scanned_on": get_settings().get("code_scanned_on"),
+		"facts": {
+			"open_to_internet": len(
+				{
+					r.method or r.name
+					for r in open_rows
+					if r.reach == "internet" and r.severity in ("Critical", "High")
+				}
+			),
+			"serious": sum(r.severity in ("Critical", "High") for r in open_rows),
+			"blocked": len(blocked),
+			"stopped": frappe.db.count("API Attempt", {"stopped": 1}),
+			"attempts": frappe.db.count("API Attempt"),
+		},
 	}
 
 
@@ -445,3 +689,124 @@ def scan_code() -> dict:
 	"""Scan the custom apps now, from the App code page."""
 	frappe.only_for("System Manager")
 	return run()
+
+
+@frappe.whitelist(methods=["GET"])
+def get_finding(name: str) -> dict:
+	"""Everything the finding page shows: who can reach it, what they could do, the code, a fix,
+	and the calls Watchtower logged."""
+	frappe.only_for("System Manager")
+	f = frappe.get_doc(FINDING, name)
+	context, lines = _context(f.app, f.path, cint(f.line), f.rule)
+	blocked = (
+		frappe.db.get_value("Blocked Method", f.method, ["blocked_by", "blocked_on"], as_dict=True)
+		if f.method
+		else None
+	)
+	attempts = (
+		frappe.get_all(
+			"API Attempt",
+			filters={"method": f.method},
+			fields=["name", "kind", "ip_address", "user", "signal", "payload", "stopped", "creation"],
+			order_by="creation desc",
+			limit=50,
+		)
+		if f.method
+		else []
+	)
+	rule = RULES.get(f.rule, {})
+	return {
+		"finding": {
+			k: f.get(k)
+			for k in (
+				"name",
+				"app",
+				"rule",
+				"severity",
+				"status",
+				"path",
+				"line",
+				"function",
+				"reach",
+				"method",
+				"snippet",
+				"detail",
+				"first_seen",
+				"last_seen",
+				"fixed_on",
+			)
+		},
+		"rule": rule,
+		"impact": _impact(f.rule, f.reach or "none"),
+		"endpoint": f"/api/method/{f.method}" if f.method else "",
+		"context": context,
+		"fix": _fix_lines(f.rule, lines, cint(f.line)),
+		"blocked": blocked,
+		"can_block": bool(f.method),
+		"attempts": attempts,
+		"attempt_count": frappe.db.count("API Attempt", {"method": f.method}) if f.method else 0,
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def block_method(finding: str) -> dict:
+	"""Refuse every call to this finding's API method, with 403, until it is unblocked."""
+	frappe.only_for("System Manager")
+	f = frappe.get_doc(FINDING, finding)
+	if not f.method:
+		frappe.throw(frappe._("Only a module-level API method can be blocked. Fix this one in the code."))
+	if f.app == "watchtower" or not f.method.startswith(f"{f.app}."):
+		frappe.throw(frappe._("Watchtower only blocks methods of the app the finding is in."))
+	if not frappe.db.exists("Blocked Method", f.method):
+		frappe.get_doc(
+			{
+				"doctype": "Blocked Method",
+				"method": f.method,
+				"app": f.app,
+				"finding": f.name,
+				"blocked_by": frappe.session.user,
+				"blocked_on": now_datetime(),
+			}
+		).insert(ignore_permissions=True)
+		f.add_comment("Info", frappe._("Blocked {0}: calls now get 403.").format(f.method))
+	return {"blocked": True, "method": f.method}
+
+
+@frappe.whitelist(methods=["POST"])
+def unblock_method(method: str) -> dict:
+	frappe.only_for("System Manager")
+	if frappe.db.exists("Blocked Method", method):
+		finding = frappe.db.get_value("Blocked Method", method, "finding")
+		frappe.delete_doc("Blocked Method", method, ignore_permissions=True)
+		if finding and frappe.db.exists(FINDING, finding):
+			frappe.get_doc(FINDING, finding).add_comment("Info", frappe._("Unblocked {0}.").format(method))
+	return {"blocked": False, "method": method}
+
+
+@frappe.whitelist(methods=["POST"])
+def scan_code_live() -> dict:
+	"""Scan now, sending each file to the person's browser as it is read. The files with findings
+	also come back in the reply, for a browser the realtime socket does not reach."""
+	frappe.only_for("System Manager")
+	user = frappe.session.user
+	files, totals = [], {"files": 0, "methods": 0}
+
+	def on_file(app, path, api_count, found):
+		totals["files"] += 1
+		totals["methods"] += api_count
+		item = {
+			"index": totals["files"] - 1,
+			"app": app,
+			"path": path,
+			"methods": api_count,
+			"findings": [
+				{"rule": f.rule, "severity": f.severity, "line": f.line, "function": f.function}
+				for f in found
+			],
+		}
+		if found:
+			files.append(item)
+		frappe.publish_realtime("watchtower_code_scan", item, user=user)
+
+	result = run(on_file=on_file)
+	return {**result, **totals, "files_with_findings": files}

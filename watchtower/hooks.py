@@ -45,6 +45,9 @@ awesomebar_search = ["watchtower.search.awesomebar_results"]
 # ------------
 on_login = "watchtower.events.on_login"
 
+# Blocked methods and injection attempts on custom app methods
+before_request = ["watchtower.firewall.before_request"]
+
 # Document Events
 # ---------------
 # Each handler only records a Security Alert row; delivery is queued after the commit,
@@ -103,4 +106,5 @@ export_python_type_annotations = True
 # Log retention: Security Alerts older than a year are cleared by the standard log cleanup.
 default_log_clearing_doctypes = {
 	"Security Alert": 365,
+	"API Attempt": 90,
 }

@@ -31,7 +31,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Alert Type",
-   "options": "New User\nPrivileged Role\nAPI Key\nServer Script\nFailed Logins\nNew IP Login\nSettings Weakened\nIntegration Change\nClient Script\nPermission Change\nImpersonation\nPassword Spraying\nData Export\nMass Deletion\nRisky File\nAutomation Burst\nApp Code\nPossible Attack\nScan",
+   "options": "New User\nPrivileged Role\nAPI Key\nServer Script\nFailed Logins\nNew IP Login\nSettings Weakened\nIntegration Change\nClient Script\nPermission Change\nImpersonation\nPassword Spraying\nData Export\nMass Deletion\nRisky File\nAutomation Burst\nApp Code\nInjection Attempt\nBlocked Call\nPossible Attack\nScan",
    "read_only": 1
   },
   {
@@ -158,7 +158,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2027-01-01 13:00:00.000000",
+ "modified": "2027-01-02 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Watchtower",
  "name": "Security Alert",

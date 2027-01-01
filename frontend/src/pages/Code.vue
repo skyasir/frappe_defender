@@ -1,8 +1,9 @@
 <template>
   <PageHeader>
     <PageHeaderTitle title="App code" />
-    <Button label="Scan code" icon-left="lucide-scan-line" variant="solid" :loading="scanCall.loading" @click="scan" />
+    <Button label="Scan code" icon-left="lucide-scan-line" variant="solid" @click="scan" />
   </PageHeader>
+  <CodeScanDialog ref="scanDialog" :rules="code.data?.rules || {}" @done="scanned" />
 
   <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 p-5">
     <p class="text-base text-ink-gray-6">
@@ -14,6 +15,17 @@
         {{ code.data.apps.length ? code.data.apps.join(', ') : 'no custom apps' }}.
       </span>
     </p>
+
+    <!-- The four numbers that say how exposed the site is, and what Watchtower is doing about it -->
+    <div v-if="facts" class="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div v-for="x in factTiles" :key="x.label" class="flex flex-col gap-1 rounded-7 border border-outline-gray-2 px-4 py-3">
+        <span class="flex items-center gap-1.5 text-sm text-ink-gray-5">
+          <span class="size-3.5" :class="x.icon" aria-hidden="true" />{{ x.label }}
+        </span>
+        <span class="text-2xl font-semibold tabular-nums" :class="x.value ? x.tone : 'text-ink-gray-9'">{{ x.value }}</span>
+        <span class="text-sm text-ink-gray-5">{{ x.sub }}</span>
+      </div>
+    </div>
 
     <TabButtons v-model="tab" :options="tabs" class="self-start" />
 
@@ -34,23 +46,30 @@
         <article v-for="f in g.rows" :key="f.name">
           <div class="flex items-center gap-2 px-4 py-3">
             <button
-              class="flex min-w-0 flex-1 items-center gap-3 text-start"
+              class="flex size-6 shrink-0 items-center justify-center rounded-4 text-ink-gray-5 hover:bg-surface-gray-2"
               :aria-expanded="open.has(f.name)"
+              :aria-label="open.has(f.name) ? 'Hide details' : 'Show details'"
               @click="toggle(f.name)"
             >
-              <span
-                class="lucide-chevron-right size-4 shrink-0 text-ink-gray-5 transition-transform"
-                :class="open.has(f.name) && 'rotate-90'"
-                aria-hidden="true"
-              />
+              <span class="lucide-chevron-right size-4 transition-transform" :class="open.has(f.name) && 'rotate-90'" aria-hidden="true" />
+            </button>
+            <router-link :to="{ name: 'CodeFinding', params: { name: f.name } }" class="group flex min-w-0 flex-1 items-center gap-3">
               <Badge class="w-16 shrink-0 justify-center" :theme="severityTheme[f.severity]" :label="f.severity" />
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-base text-ink-gray-9">{{ rule(f).title }}</span>
+                <span class="block truncate text-base text-ink-gray-9 group-hover:underline">{{ rule(f).title }}</span>
                 <span class="block truncate text-sm text-ink-gray-5">
                   <span class="font-mono">{{ f.path }}:{{ f.line }}</span><span v-if="f.function"> · {{ f.function }}()</span>
                 </span>
               </span>
-            </button>
+              <Badge v-if="f.blocked" theme="green" label="Blocked" class="shrink-0" />
+              <span
+                v-if="f.reach && f.reach !== 'none'"
+                class="flex shrink-0 items-center gap-1 text-sm max-md:hidden"
+                :class="reachInfo[f.reach].tone === 'red' ? 'text-ink-red-5' : reachInfo[f.reach].tone === 'amber' ? 'text-ink-amber-5' : 'text-ink-gray-5'"
+              >
+                <span class="size-3.5" :class="reachInfo[f.reach].icon" aria-hidden="true" />{{ reachInfo[f.reach].short }}
+              </span>
+            </router-link>
             <span v-if="f.status === 'Fixed' && f.fixed_on" class="shrink-0 text-sm text-ink-gray-5">Fixed {{ timeAgo(f.fixed_on) }}</span>
             <Button
               v-else
@@ -67,6 +86,9 @@
             <p v-if="f.detail" class="text-p-sm text-ink-gray-6">{{ f.detail }}.</p>
             <p class="text-p-sm text-ink-gray-7"><span class="text-ink-gray-9">Why it matters: </span>{{ rule(f).why }}</p>
             <p class="text-p-sm text-ink-gray-7"><span class="text-ink-gray-9">How to fix: </span>{{ rule(f).fix }}</p>
+            <router-link :to="{ name: 'CodeFinding', params: { name: f.name } }" class="self-start text-sm text-ink-gray-7 underline">
+              See the code, the fix and who can reach it
+            </router-link>
           </div>
         </article>
       </div>
@@ -77,8 +99,9 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { Badge, Button, LoadingIndicator, PageHeader, PageHeaderTitle, TabButtons, toast } from 'frappe-ui'
+import CodeScanDialog from '@/components/CodeScanDialog.vue'
 import { useAction, useCode } from '@/data/api'
-import { severityTheme, timeAgo } from '@/data/format'
+import { reachInfo, severityTheme, timeAgo } from '@/data/format'
 
 // The sidebar count reads the same list, so both update together.
 const code = inject<ReturnType<typeof useCode>>('code') || useCode()
@@ -115,11 +138,23 @@ const emptyText = computed(() =>
       : 'Findings you fix in the code show up here after the next scan.',
 )
 
-const scanCall = useAction('code_scan.scan_code')
-async function scan() {
-  const result = await scanCall.submit({})
-  await code.reload()
-  toast.success(result?.open ? `${result.open} open findings` : 'No open findings')
+const facts = computed<any>(() => code.data?.facts)
+const factTiles = computed(() => {
+  const x = facts.value || {}
+  return [
+    { label: 'Open to the internet', icon: 'lucide-globe', value: x.open_to_internet || 0, tone: 'text-ink-red-6', sub: 'Risky methods anyone can call' },
+    { label: 'Critical or High', icon: 'lucide-triangle-alert', value: x.serious || 0, tone: 'text-ink-red-6', sub: 'Open findings to fix first' },
+    { label: 'Blocked', icon: 'lucide-shield-ban', value: x.blocked || 0, tone: 'text-ink-green-6', sub: 'Methods refused until fixed' },
+    { label: 'Attacks seen', icon: 'lucide-syringe', value: x.attempts || 0, tone: 'text-ink-amber-6', sub: `${x.stopped || 0} stopped with 403` },
+  ]
+})
+
+const scanDialog = ref<InstanceType<typeof CodeScanDialog> | null>(null)
+function scan() {
+  scanDialog.value?.start(count('Open'))
+}
+function scanned() {
+  code.reload()
 }
 
 const statusCall = useAction('code_scan.set_status')

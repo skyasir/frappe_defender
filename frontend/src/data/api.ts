@@ -14,6 +14,10 @@ export function useCode() {
   return useCall<any>({ url: `${base}.code_scan.get_findings`, method: 'GET', cacheKey: 'wt-code' })
 }
 
+export function useFinding(name: () => string) {
+  return useCall<any>({ url: `${base}.code_scan.get_finding`, method: 'GET', params: () => ({ name: name() }) })
+}
+
 export function useIncident(name: () => string) {
   return useCall<any>({ url: `${base}.api.incident.get_incident`, method: 'GET', params: () => ({ name: name() }) })
 }

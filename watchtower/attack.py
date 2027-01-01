@@ -28,6 +28,8 @@ ATTACK_TYPES = (
 	"Mass Deletion",
 	"Risky File",
 	"Automation Burst",
+	"Injection Attempt",
+	"Blocked Call",
 )
 DEFAULT_WINDOW = 60
 

@@ -32,6 +32,7 @@
   "alert_on_data_exfiltration",
   "alert_on_risky_files",
   "alert_on_automation_burst",
+  "alert_on_injection",
   "show_desk_popups",
   "attack_window_minutes",
   "secrets_section",
@@ -208,6 +209,13 @@
   },
   {
    "default": "1",
+   "fieldname": "alert_on_injection",
+   "fieldtype": "Check",
+   "label": "Injection attempts on custom app methods",
+   "description": "Calls to a custom app's API method whose arguments look like SQL injection, Python code, template tricks or path traversal."
+  },
+  {
+   "default": "1",
    "description": "A pop-up appears for every System Manager who is signed in, the moment an alert is raised.",
    "fieldname": "show_desk_popups",
    "fieldtype": "Check",
@@ -273,7 +281,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2027-01-01 13:00:00.000000",
+ "modified": "2027-01-02 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Watchtower",
  "name": "Watchtower Settings",

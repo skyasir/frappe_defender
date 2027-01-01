@@ -43,6 +43,8 @@ Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> to jump to any page. Theme, 
 
 **App code.** Watchtower reads the Python in your custom apps and points at the patterns behind most Frappe app holes: SQL built from strings, methods anyone can call without signing in, methods that skip permissions without checking who is calling, `eval` or shell commands, whole documents taken from the request, fetching a URL the caller chooses, and keys written into the code. Each finding shows the file and line, why it is risky and how to fix it, and can be ignored once you have checked it. The scan runs after every deploy (`bench migrate`) and with the daily scan, and raises an alert when new code adds a finding. It only reads files; it never imports or runs an app's code, and it masks any key it finds. Apps made by Frappe are skipped unless you switch them on in Settings.
 
+**Live protection for custom apps.** Each finding shows who can reach it (anyone on the internet, any signed-in user, or readers of the document), the endpoint, what an attacker could do, the code around the line and a suggested fix as a diff. Calls to custom app methods whose arguments look like SQL injection, Python code, template tricks or path traversal are logged and raise an Injection Attempt alert, Critical when the method has an open finding. Watchtower never stops a call on a guess. **Block this method** refuses every call to it with 403 until you unblock it, logs each stopped call and raises a Blocked Call alert. Calls appear on the finding page as they arrive.
+
 **Watchtower guards itself.** An attacker's first move is to switch the alarm off, so switching off an alert, or removing an alert email, Raven channel or Telegram chat, raises a Critical alert that also goes to the channels as they were before. Security Alerts can't be deleted from Desk, and deleting one anyway raises an alert. Uninstalling Watchtower sends an alert first. A bug in Watchtower never blocks a save or a login: the error is logged and the save goes ahead. See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 **Report to Frappe.** On Frappe Cloud sites, every alert has a **Report to Frappe** button. It drafts an incident report with the site, the event, the time, the IP and recent login activity, and never includes secrets. One click copies the report and opens a new ticket on the Frappe support portal with the subject filled in. Nothing is sent until you submit the ticket yourself.
@@ -66,6 +68,7 @@ Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> to jump to any page. Theme, 
 | Malicious files | Public HTML, SVG, JavaScript and script files | Risky File |
 | Scripts and AI agents | One user changing documents faster than a person can | Automation Burst |
 | Holes in custom apps | New risky code after a deploy: SQL built from strings, open guest methods, missing permission checks, `eval` and shell commands, SSRF, keys in the code | App Code |
+| Attacks on custom apps | SQL injection, Python code, template and path tricks sent to a custom app method; calls to a method you blocked | Injection Attempt, Blocked Call |
 | Covering their tracks | Watchtower alerts switched off, alert channels removed, alerts deleted, Watchtower uninstalled | Settings Weakened |
 | Several of the above together | Two or more different kinds within the window | Possible Attack |
 
@@ -168,7 +171,7 @@ Taken on a local test site. The alerts are made-up examples.
 
 ![Alert page](docs/screenshots/attack-page.png)
 
-**App code:** risky code in your custom apps, worst first, with the line, why it matters and how to fix it.
+**App code:** a SQL injection in a custom app, blocked after an attack: who can reach it, the calls Watchtower saw, the code and the fix.
 
 ![App code](docs/screenshots/code.png)
 

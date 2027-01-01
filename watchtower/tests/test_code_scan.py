@@ -14,7 +14,6 @@ from watchtower import code_scan
 from watchtower.tests.test_detectors import clear_counters
 from watchtower.utils import never_blocks
 
-
 # Built at runtime so no key-like string sits in the repository.
 FAKE_PROVIDER_KEY = "sk_" + "live_" + "51HxAbCdEfGhIjKlMnOpQrSt"
 
@@ -258,7 +257,7 @@ class TestRun(IntegrationTestCase):
 		self.source = GUEST.format(name="signup")
 		for target, value in (
 			("watchtower.code_scan.apps_to_scan", lambda: ["leaky_app"]),
-			("watchtower.code_scan.scan_app", lambda app: code_scan.scan_source(self.source, app, "leaky_app/api.py")),
+			("watchtower.code_scan.scan_app", lambda app, **kw: code_scan.scan_source(self.source, app, "leaky_app/api.py")),
 		):
 			p = patch(target, side_effect=value)
 			p.start()
