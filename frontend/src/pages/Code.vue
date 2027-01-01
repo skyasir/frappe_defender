@@ -7,9 +7,9 @@
 
   <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 p-5">
     <p class="text-base text-ink-gray-6">
-      Watchtower reads the Python in your custom apps and points at code that can let people in: SQL built from strings,
-      methods anyone can call, missing permission checks and secrets in the code. It runs after every deploy and
-      alerts you when new code adds one.
+      Watchtower reads the Python in your custom apps and checks it against Frappe's own coding guidelines: the ORM
+      instead of raw SQL, permission checks, type hints, no code run from requests and no secrets in the code. It runs
+      after every deploy and alerts you when new code opens a hole.
       <span v-if="code.data" class="text-ink-gray-5">
         Scanned {{ code.data.scanned_on ? timeAgo(code.data.scanned_on) : 'never' }}:
         {{ code.data.apps.length ? code.data.apps.join(', ') : 'no custom apps' }}.
@@ -27,7 +27,49 @@
       </div>
     </div>
 
-    <TabButtons v-model="tab" :options="tabs" class="self-start" />
+    <!-- Frappe's own coding guidelines, and whether the apps follow each one -->
+    <section v-if="guidelines.length" class="flex flex-col gap-2">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="text-lg font-semibold text-ink-gray-8">Frappe coding guidelines</h2>
+        <span class="text-sm text-ink-gray-5">
+          {{ followed }} of {{ guidelines.length }} followed · every scan checks your apps against Frappe's security guidelines
+        </span>
+      </div>
+      <div class="grid gap-2 md:grid-cols-2">
+        <button
+          v-for="g in guidelines"
+          :key="g.id"
+          class="flex items-start gap-3 rounded-7 border px-4 py-3 text-start transition-colors hover:bg-surface-gray-1"
+          :class="guideline === g.id ? 'border-outline-gray-4 bg-surface-gray-1' : 'border-outline-gray-2'"
+          :aria-pressed="guideline === g.id"
+          @click="guideline = guideline === g.id ? '' : g.id"
+        >
+          <span
+            class="mt-0.5 size-4 shrink-0"
+            :class="!g.open ? 'lucide-circle-check text-ink-green-5' : g.serious ? 'lucide-circle-x text-ink-red-5' : 'lucide-circle-alert text-ink-amber-5'"
+            aria-hidden="true"
+          />
+          <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span class="text-base text-ink-gray-9">{{ g.title }}</span>
+            <span class="text-sm text-ink-gray-5">{{ g.text }}</span>
+          </span>
+          <span class="shrink-0 text-sm" :class="!g.open ? 'text-ink-green-6' : g.serious ? 'text-ink-red-6' : 'text-ink-amber-6'">
+            {{ g.open ? `${g.open} place${g.open === 1 ? '' : 's'}` : 'Followed' }}
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <TabButtons v-model="tab" :options="tabs" />
+      <Button
+        v-if="guideline"
+        :label="`Only: ${guidelines.find((g) => g.id === guideline)?.title}`"
+        icon-right="lucide-x"
+        variant="subtle"
+        @click="guideline = ''"
+      />
+    </div>
 
     <div v-if="code.loading && !code.data" class="flex justify-center py-16">
       <LoadingIndicator class="size-6 text-ink-gray-5" />
@@ -110,6 +152,9 @@ const findings = computed<any[]>(() => code.data?.findings || [])
 const rule = (f: any) => code.data?.rules?.[f.rule] || { title: f.rule, why: '', fix: '' }
 
 const tab = ref('Open')
+const guideline = ref('')
+const guidelines = computed<any[]>(() => code.data?.guidelines || [])
+const followed = computed(() => guidelines.value.filter((g) => !g.open).length)
 // The worst finding starts open; the rest open on click.
 const open = reactive(new Set<string>())
 function toggle(name: string) {
@@ -127,11 +172,15 @@ const count = (status: string) => findings.value.filter((f) => f.status === stat
 const tabs = computed(() => ['Open', 'Ignored', 'Fixed'].map((s) => ({ label: `${s} (${count(s)})`, value: s })))
 const groups = computed(() => {
   const byApp: Record<string, any[]> = {}
-  for (const f of findings.value.filter((f) => f.status === tab.value)) (byApp[f.app] ||= []).push(f)
+  const of = code.data?.guideline_of || {}
+  for (const f of findings.value.filter((f) => f.status === tab.value && (!guideline.value || of[f.rule] === guideline.value)))
+    (byApp[f.app] ||= []).push(f)
   return Object.entries(byApp).map(([app, rows]) => ({ app, rows }))
 })
 const emptyText = computed(() =>
-  tab.value === 'Open'
+  guideline.value && tab.value === 'Open'
+    ? 'Your apps follow this guideline.'
+    : tab.value === 'Open'
     ? 'Nothing risky found in your custom apps.'
     : tab.value === 'Ignored'
       ? 'No ignored findings.'

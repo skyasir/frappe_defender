@@ -18,6 +18,7 @@ import frappe
 from frappe.utils import cint, now_datetime
 
 FINDING = "App Code Finding"
+QUIET_RULES = {"raw-sql", "missing-type-hints"}
 SEVERITY_ORDER = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
 SKIP_DIRS = {"tests", "test", "node_modules", "patches", "public", "__pycache__", "migrations", ".git"}
 # Apps Frappe itself makes are reviewed by Frappe's own security team; scan them only when asked.
@@ -75,6 +76,16 @@ RULES = {
 		"why": "frappe.db.sql never checks permissions. Whoever can call this method gets what the query selects, whatever their role allows.",
 		"fix": "Frappe recommends frappe.get_list for reads, which applies the caller's permissions, or frappe.qb.get_query(..., ignore_permissions=False) for bigger queries. If the SQL stays, check the caller first with frappe.has_permission or frappe.only_for.",
 	},
+	"raw-sql": {
+		"title": "Raw SQL instead of the Frappe ORM",
+		"why": "Frappe asks apps not to use frappe.db.sql. Raw SQL skips permissions, is easy to make injectable later, and breaks on PostgreSQL. This one is not a hole today: values are fixed or passed separately.",
+		"fix": "Reads: frappe.get_all, or frappe.get_list when a user's permissions should apply, or frappe.db.get_value for one value. Writes: frappe.db.set_value, frappe.db.delete, or doc.save(). Joins and totals: frappe.qb, e.g. si = frappe.qb.DocType('Sales Invoice'); frappe.qb.from_(si).select(si.name).where(si.customer == customer).run().",
+	},
+	"missing-type-hints": {
+		"title": "API method arguments without type hints",
+		"why": 'Frappe checks type hints on whitelisted methods. Without them a caller can send a list or dict where text is expected, which can widen a filter (name=["!=", ""]) or reach code that assumes a string.',
+		"fix": "Add a hint to every argument: def get_status(order: str, limit: int = 20). Frappe rejects calls whose values do not match.",
+	},
 	"code-from-input": {
 		"title": "Runs code or commands",
 		"why": "eval, exec or a shell command inside an API method. If the input reaches it, a caller can run anything on the server.",
@@ -117,6 +128,71 @@ class Finding:
 	def __post_init__(self):
 		raw = "|".join((self.app, self.rule, self.path, self.function, re.sub(r"\s+", " ", self.snippet)))
 		self.fingerprint = hashlib.sha1(raw.encode()).hexdigest()
+
+
+# Frappe's coding guidelines each rule checks, so the App code page can show which ones an app
+# follows. Sources: the ERPNext Code Security Guidelines and the Frappe database API docs.
+SECURITY_GUIDE = "https://github.com/frappe/erpnext/wiki/Code-Security-Guidelines"
+DATABASE_GUIDE = "https://docs.frappe.io/framework/user/en/api/database"
+GUIDELINES = [
+	{
+		"id": "orm",
+		"title": "Use the ORM, not raw SQL",
+		"text": "frappe.get_list, get_all, db.get_value, db.set_value and frappe.qb instead of frappe.db.sql. If SQL stays, pass values as parameters.",
+		"rules": ["sql-injection", "raw-sql-in-api", "raw-sql"],
+		"source": DATABASE_GUIDE,
+	},
+	{
+		"id": "permissions",
+		"title": "Check permissions, never skip them",
+		"text": "frappe.has_permission, doc.check_permission or frappe.only_for before any ignore_permissions, and frappe.get_list for what users read.",
+		"rules": ["missing-permission-check"],
+		"source": SECURITY_GUIDE,
+	},
+	{
+		"id": "guest",
+		"title": "Open methods to guests only when needed",
+		"text": "allow_guest=True only for methods visitors must call, with every argument checked and a rate limit.",
+		"rules": ["guest-api"],
+		"source": SECURITY_GUIDE,
+	},
+	{
+		"id": "types",
+		"title": "Type-hint whitelisted arguments",
+		"text": "Frappe checks the hints, so a caller cannot send a list or dict where text is expected.",
+		"rules": ["missing-type-hints"],
+		"source": SECURITY_GUIDE,
+	},
+	{
+		"id": "code",
+		"title": "Never run code from a request",
+		"text": "No eval, exec or shell commands on request data. frappe.safe_eval only with fixed globals.",
+		"rules": ["code-from-input"],
+		"source": SECURITY_GUIDE,
+	},
+	{
+		"id": "documents",
+		"title": "Build documents field by field",
+		"text": "frappe.new_doc and set the fields you expect, instead of frappe.get_doc(request data).",
+		"rules": ["mass-assignment"],
+		"source": SECURITY_GUIDE,
+	},
+	{
+		"id": "urls",
+		"title": "Fetch only URLs you trust",
+		"text": "Check the host against an allow-list before the server requests a URL from the caller.",
+		"rules": ["ssrf"],
+		"source": SECURITY_GUIDE,
+	},
+	{
+		"id": "secrets",
+		"title": "Keep secrets out of the code",
+		"text": "Keys and passwords go in site_config.json (frappe.conf) or Password fields.",
+		"rules": ["hardcoded-secret"],
+		"source": SECURITY_GUIDE,
+	},
+]
+GUIDELINE_OF = {rule: g for g in GUIDELINES for rule in g["rules"]}
 
 
 # ------------------------------------------------------------------ Reading code
@@ -167,6 +243,16 @@ def _from_request(node, params: set[str]) -> bool:
 		_dotted(n).endswith(("form_dict", "request.args", "request.data", "request.json"))
 		for n in ast.walk(node)
 	)
+
+
+def _sql_kind(query) -> str:
+	verb = re.match(r"\s*(\w+)", query).group(1).lower() if isinstance(query, str) and query.strip() else ""
+	return {
+		"select": "A read: frappe.get_all, frappe.get_list or frappe.db.get_value",
+		"update": "An update: frappe.db.set_value",
+		"delete": "A delete: frappe.db.delete",
+		"insert": "An insert: frappe.get_doc({...}).insert() or frappe.qb.into()",
+	}.get(verb, "Frappe recommends frappe.qb")
 
 
 def _whole_doc_from_request(arg, params: set[str]) -> bool:
@@ -270,6 +356,12 @@ def scan_file(source: str, app: str, path: str) -> tuple[list[Finding], int]:
 		)
 		name = fn.name
 
+		untyped = [
+			a.arg for a in fn.args.args + fn.args.kwonlyargs if a.annotation is None and a.arg != "self"
+		]
+		if untyped:
+			add("missing-type-hints", "Low", fn, name, "No hint on " + ", ".join(untyped))
+
 		if _is_guest(decorator):
 			severity = "High" if (writes or skips_perms) else "Low"
 			detail = (
@@ -349,6 +441,10 @@ def scan_file(source: str, app: str, path: str) -> tuple[list[Finding], int]:
 						fn.name,
 						"Open to signed-out visitors" if guest else "Callers see every row the query selects",
 					)
+				elif _dotted(c.func).endswith(("db.sql", "db.sql_list", "db.multisql")):
+					# Not a hole, but Frappe asks apps to use the ORM: it checks permissions when
+					# asked, escapes values and works on every database.
+					add("raw-sql", "Low", c, fn.name if fn else "", _sql_kind(query))
 				continue
 			params = {a.arg for a in fn.args.args + fn.args.kwonlyargs} - {"self"} if fn else set()
 			# Values passed separately (%(name)s) and only fixed text pasted in is the usual safe way
@@ -508,6 +604,9 @@ def summary(apps: list[str] | None = None) -> dict:
 def _alert(new: list) -> None:
 	from watchtower.alerts import raise_alert
 
+	new = [f for f in new if f.rule not in QUIET_RULES]  # guidance, not holes: listed, not alerted
+	if not new:
+		return
 	new.sort(key=lambda f: SEVERITY_ORDER[f.severity])
 	worst = new[0]
 	serious = [f for f in new if f.severity in ("Critical", "High")]
@@ -549,11 +648,27 @@ IMPACT = {
 	"guest-api": "Call the method without an account, as often as they like.",
 	"missing-permission-check": "Read or change records their role does not allow.",
 	"raw-sql-in-api": "Read records their role does not allow, through this method's query.",
+	"raw-sql": "Nothing today: the values are fixed or passed separately. Moving to the ORM keeps it safe as the code changes, and lets Frappe apply permissions.",
+	"missing-type-hints": "Send a list or dict where text is expected, to widen a filter or confuse the code.",
 	"code-from-input": "Run any command on the server: read site_config.json, the database password and every file.",
 	"mass-assignment": "Set any field on the document, including owner, status, amounts and roles.",
 	"ssrf": "Make the server call internal addresses (cloud metadata, Redis, the database) and read the reply.",
 	"hardcoded-secret": "Use the key or password from anywhere, without touching this site.",
 }
+
+
+def guideline_counts(open_rows: list | None = None) -> list[dict]:
+	"""Each Frappe guideline with how many open findings break it (0 means followed)."""
+	if open_rows is None:
+		open_rows = frappe.get_all(FINDING, filters={"status": "Open"}, fields=["rule", "severity"])
+	return [
+		{
+			**g,
+			"open": sum(r.rule in g["rules"] for r in open_rows),
+			"serious": sum(r.rule in g["rules"] and r.severity in ("Critical", "High") for r in open_rows),
+		}
+		for g in GUIDELINES
+	]
 
 
 def _impact(rule: str, reach: str) -> str:
@@ -563,6 +678,8 @@ def _impact(rule: str, reach: str) -> str:
 		"readers": "Anyone who can read the document",
 	}
 	impact = IMPACT.get(rule, "")
+	if rule == "raw-sql":
+		return impact
 	if reach in who:
 		return f"{who[reach]} can {impact[0].lower()}{impact[1:]}"
 	return f"If request data reaches it, a caller could {impact[0].lower()}{impact[1:]}"
@@ -573,7 +690,13 @@ def _fix_lines(rule: str, lines: list[str], line: int, reach: str = "none") -> l
 	advice says what to do. SQL and permission fixes follow Frappe's guidance (see code_fix)."""
 	if not 0 < line <= len(lines):
 		return []
-	if rule in ("sql-injection", "raw-sql-in-api", "missing-permission-check"):
+	if rule in (
+		"sql-injection",
+		"raw-sql-in-api",
+		"raw-sql",
+		"missing-permission-check",
+		"missing-type-hints",
+	):
 		from watchtower.code_fix import suggest
 
 		return suggest(rule, lines, line, reach)
@@ -663,6 +786,8 @@ def get_findings() -> dict:
 	return {
 		"findings": rows,
 		"rules": RULES,
+		"guidelines": guideline_counts(open_rows),
+		"guideline_of": {rule: g["id"] for rule, g in GUIDELINE_OF.items()},
 		"apps": apps_to_scan(),
 		"scanned_on": get_settings().get("code_scanned_on"),
 		"facts": {
@@ -744,6 +869,7 @@ def get_finding(name: str) -> dict:
 			)
 		},
 		"rule": rule,
+		"guideline": GUIDELINE_OF.get(f.rule),
 		"impact": _impact(f.rule, f.reach or "none"),
 		"endpoint": f"/api/method/{f.method}" if f.method else "",
 		"context": context,
@@ -816,4 +942,4 @@ def scan_code_live() -> dict:
 		frappe.publish_realtime("watchtower_code_scan", item, user=user)
 
 	result = run(on_file=on_file)
-	return {**result, **totals, "files_with_findings": files}
+	return {**result, **totals, "files_with_findings": files, "guidelines": guideline_counts()}

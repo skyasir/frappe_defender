@@ -206,19 +206,126 @@ class TestRawSqlRule(IntegrationTestCase):
 		)
 		self.assertEqual(found["raw-sql-in-api"], "Medium")
 
-	def test_checked_caller_or_internal_code_is_fine(self):
-		self.assertEqual(
-			self.scan(
-				"""
-				import frappe
-				@frappe.whitelist()
-				def item(name: str):
-					frappe.only_for("Stock User")
-					return frappe.db.sql("select * from tabItem where name = %s", name)
-
-				def helper(name):
-					return frappe.db.sql("select * from tabItem where name = %s", name)
-				"""
-			),
-			{},
+	def test_checked_caller_is_not_a_permission_hole(self):
+		found = self.scan(
+			"""
+			import frappe
+			@frappe.whitelist()
+			def item(name: str):
+				frappe.only_for("Stock User")
+				return frappe.db.sql("select * from tabItem where name = %s", name)
+			"""
 		)
+		# No permission finding; the raw SQL is still pointed out as Frappe's guideline.
+		self.assertEqual(found, {"raw-sql": "Low"})
+
+
+class TestFrappeGuidelines(IntegrationTestCase):
+	def scan(self, code):
+		return {
+			f.rule: (f.severity, f.detail)
+			for f in code_scan.scan_source(dedent(code), "leaky_app", "leaky_app/api.py")
+		}
+
+	def test_every_rule_belongs_to_a_guideline(self):
+		self.assertEqual(set(code_scan.GUIDELINE_OF), set(code_scan.RULES))
+
+	def test_internal_raw_sql_is_pointed_out(self):
+		found = self.scan(
+			"""
+			import frappe
+			def helper(name):
+				frappe.db.sql("delete from `tabToDo` where reference_name = %s", name)
+			"""
+		)
+		self.assertEqual(found, {"raw-sql": ("Low", "A delete: frappe.db.delete")})
+
+	def test_untyped_arguments_are_pointed_out(self):
+		found = self.scan(
+			"""
+			import frappe
+			@frappe.whitelist()
+			def search(txt, page=1, exact=False, customer: str = None):
+				return frappe.get_list("Item", filters={"item_name": ["like", txt]})
+			"""
+		)
+		self.assertEqual(found, {"missing-type-hints": ("Low", "No hint on txt, page, exact")})
+		_, added = fix(
+			"""
+			@frappe.whitelist()
+			def search(txt, page=1, exact=False, customer: str = None):
+				return []
+			""",
+			"missing-type-hints",
+			"def search",
+		)
+		self.assertEqual(
+			added, ["def search(txt: str, page: int = 1, exact: bool = False, customer: str = None):"]
+		)
+
+	def test_guidance_findings_do_not_alert(self):
+		from unittest.mock import patch
+
+		import frappe
+
+		with patch("watchtower.alerts.raise_alert") as raise_alert:
+			code_scan._alert(
+				[
+					frappe._dict(rule="raw-sql", severity="Low"),
+					frappe._dict(rule="missing-type-hints", severity="Low"),
+				]
+			)
+		raise_alert.assert_not_called()
+
+
+class TestWriteFixes(IntegrationTestCase):
+	def test_update_becomes_set_value(self):
+		_, added = fix(
+			"""
+			def rename(name, title):
+				frappe.db.sql("update `tabToDo` set description = %(t)s, priority = 'High' where name = %(n)s", {"t": title, "n": name})
+			""",
+			"raw-sql",
+			"frappe.db.sql",
+			reach="none",
+		)
+		self.assertEqual(
+			added,
+			[
+				'frappe.db.set_value("ToDo", name, {"description": title, "priority": "High"}, update_modified=False)'
+			],
+		)
+
+	def test_delete_becomes_db_delete(self):
+		_, added = fix(
+			"""
+			def purge(name):
+				frappe.db.sql("delete from `tabToDo` where reference_name = %s", name)
+			""",
+			"raw-sql",
+			"frappe.db.sql",
+			reach="none",
+		)
+		self.assertEqual(added, ['frappe.db.delete("ToDo", {"reference_name": name})'])
+
+	def test_sql_list_becomes_pluck(self):
+		_, added = fix(
+			"""
+			def codes(invoice):
+				return frappe.db.sql_list("select distinct gst_hsn_code from `tabSales Invoice Item` where parent = %s and ifnull(gst_hsn_code, '') != ''", invoice)
+			""",
+			"raw-sql",
+			"frappe.db.sql_list",
+			reach="none",
+		)
+		self.assertIn('filters={"parent": invoice, "gst_hsn_code": ["is", "set"]},', added)
+		self.assertIn('pluck="gst_hsn_code",', added)
+		self.assertIn("distinct=True,", added)
+
+	def test_framework_tables_and_unbounded_deletes_are_left_alone(self):
+		for code in (
+			'def n(p):\n\treturn frappe.db.sql("select current from tabSeries where name = %s", p)',
+			'def wipe():\n\tfrappe.db.sql("delete from `tabToDo`")',
+		):
+			with self.subTest(code=code):
+				self.assertEqual(suggest("raw-sql", code.splitlines(), 2, "none"), [])

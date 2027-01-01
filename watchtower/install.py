@@ -8,7 +8,10 @@ def apply_setting_defaults():
 
 	New detectors add new settings; this switches them on for sites that installed earlier."""
 	settings = "Watchtower Settings"
-	saved = set(frappe.db.sql_list("select field from `tabSingles` where doctype = %s", settings))
+	singles = frappe.qb.Table("tabSingles")
+	saved = set(
+		frappe.qb.from_(singles).select(singles.field).where(singles.doctype == settings).run(pluck=True)
+	)
 	for df in frappe.get_meta(settings).fields:
 		if df.default is not None and df.fieldname not in saved and df.fieldtype not in ("Password",):
 			frappe.db.set_single_value(settings, df.fieldname, df.default)

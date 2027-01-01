@@ -10,6 +10,11 @@ methods it has and what it found. Files come over the realtime socket; the reply
         </div>
       </div>
 
+      <p class="flex items-center gap-2 text-sm text-ink-gray-6">
+        <span class="lucide-book-check size-4 shrink-0" aria-hidden="true" />
+        Checking each file against Frappe's coding guidelines: ORM over raw SQL, permission checks, type hints and more.
+      </p>
+
       <ol ref="list" class="flex max-h-80 flex-col overflow-y-auto font-mono text-sm" aria-live="polite">
         <li v-for="r in shown" :key="r.index" class="flex flex-col gap-1 border-b border-outline-gray-1 py-2 last:border-b-0">
           <span class="flex items-center gap-2">
@@ -31,7 +36,20 @@ methods it has and what it found. Files come over the realtime socket; the reply
         </li>
       </ol>
 
-      <p v-if="finished && result" class="rounded-5 bg-surface-gray-2 px-4 py-3 text-base text-ink-gray-8">{{ summary }}</p>
+      <div v-if="finished && result" class="flex flex-col gap-3 rounded-5 bg-surface-gray-2 px-4 py-3">
+        <p class="text-base text-ink-gray-8">{{ summary }}</p>
+        <ul v-if="result.guidelines?.length" class="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+          <li v-for="g in result.guidelines" :key="g.id" class="flex items-center gap-2 text-sm">
+            <span
+              class="size-3.5 shrink-0"
+              :class="!g.open ? 'lucide-circle-check text-ink-green-5' : g.serious ? 'lucide-circle-x text-ink-red-5' : 'lucide-circle-alert text-ink-amber-5'"
+              aria-hidden="true"
+            />
+            <span class="min-w-0 flex-1 truncate text-ink-gray-8">{{ g.title }}</span>
+            <span class="shrink-0 text-ink-gray-5">{{ g.open ? g.open : '✓' }}</span>
+          </li>
+        </ul>
+      </div>
       <ErrorMessage v-if="error" :message="error" />
     </div>
     <template #actions="{ close }">

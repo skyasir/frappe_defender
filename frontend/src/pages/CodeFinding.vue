@@ -112,9 +112,17 @@ and the fix, and Block this method right there. Calls Watchtower logs arrive liv
       <p class="text-p-sm text-ink-gray-6">{{ rule.why }}</p>
     </section>
 
-    <!-- The fix, as a diff -->
+    <!-- The fix, as a diff, the way Frappe's guidelines say -->
     <section class="flex flex-col gap-2">
       <h2 class="text-lg font-semibold text-ink-gray-8">The fix</h2>
+      <div v-if="data.guideline" class="flex items-start gap-3 rounded-7 bg-surface-gray-2 px-4 py-3">
+        <span class="lucide-book-check mt-0.5 size-4 shrink-0 text-ink-gray-6" aria-hidden="true" />
+        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span class="text-base text-ink-gray-9">Frappe guideline: {{ data.guideline.title }}</span>
+          <span class="text-sm text-ink-gray-6">{{ data.guideline.text }}</span>
+        </div>
+        <a :href="data.guideline.source" target="_blank" rel="noopener" class="shrink-0 text-sm text-ink-gray-7 underline">Frappe's guide</a>
+      </div>
       <div v-if="data.fix?.length" class="overflow-x-auto rounded-7 border border-outline-gray-2 py-2 font-mono text-sm">
         <div
           v-for="(l, i) in data.fix"

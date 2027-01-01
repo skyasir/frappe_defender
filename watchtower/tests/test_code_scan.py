@@ -125,7 +125,9 @@ class TestRules(IntegrationTestCase):
 				frappe.get_all("ToDo", ignore_permissions=True)
 			"""
 		self.assertEqual(rules(code.format(check="pass"))["missing-permission-check"], "High")
-		self.assertNotIn("missing-permission-check", rules(code.format(check='frappe.only_for("System Manager")')))
+		self.assertNotIn(
+			"missing-permission-check", rules(code.format(check='frappe.only_for("System Manager")'))
+		)
 
 	def test_eval_of_input_is_critical(self):
 		found = rules(
@@ -242,7 +244,7 @@ class TestRules(IntegrationTestCase):
 		self.assertEqual(serious, [], [f"{f.rule} {f.path}:{f.line}" for f in serious])
 
 
-GUEST = "import frappe\n@frappe.whitelist(allow_guest=True)\ndef {name}(email):\n\tfrappe.get_doc({{}}).insert(ignore_permissions=True)\n"
+GUEST = "import frappe\n@frappe.whitelist(allow_guest=True)\ndef {name}(email: str):\n\tfrappe.get_doc({{}}).insert(ignore_permissions=True)\n"
 
 
 class TestRun(IntegrationTestCase):
@@ -257,14 +259,19 @@ class TestRun(IntegrationTestCase):
 		self.source = GUEST.format(name="signup")
 		for target, value in (
 			("watchtower.code_scan.apps_to_scan", lambda: ["leaky_app"]),
-			("watchtower.code_scan.scan_app", lambda app, **kw: code_scan.scan_source(self.source, app, "leaky_app/api.py")),
+			(
+				"watchtower.code_scan.scan_app",
+				lambda app, **kw: code_scan.scan_source(self.source, app, "leaky_app/api.py"),
+			),
 		):
 			p = patch(target, side_effect=value)
 			p.start()
 			self.addCleanup(p.stop)
 
 	def code_alerts(self):
-		return frappe.get_all("Security Alert", filters={"alert_type": "App Code"}, fields=["subject", "severity"])
+		return frappe.get_all(
+			"Security Alert", filters={"alert_type": "App Code"}, fields=["subject", "severity"]
+		)
 
 	def test_first_scan_is_a_quiet_baseline(self):
 		result = code_scan.run()
@@ -323,7 +330,9 @@ class TestSelfDefence(IntegrationTestCase):
 
 	def weakened(self):
 		return frappe.get_all(
-			"Security Alert", filters={"alert_type": "Settings Weakened"}, fields=["subject", "details", "severity"]
+			"Security Alert",
+			filters={"alert_type": "Settings Weakened"},
+			fields=["subject", "details", "severity"],
 		)
 
 	def test_switching_an_alert_off_alerts(self):
@@ -346,7 +355,10 @@ class TestSelfDefence(IntegrationTestCase):
 		settings.alert_email_recipients = "security@example.com"
 		settings.save()
 		settings.alert_email_recipients = "attacker@example.net"
-		with patch("watchtower.alerts.frappe.in_test", False), patch("watchtower.alerts.frappe.enqueue") as enqueue:
+		with (
+			patch("watchtower.alerts.frappe.in_test", False),
+			patch("watchtower.alerts.frappe.enqueue") as enqueue,
+		):
 			settings.save()
 		[call] = [c for c in enqueue.call_args_list if c.args[:1] == ("watchtower.alerts.deliver",)]
 		sent_to = call.kwargs["also_notify"]["emails"]

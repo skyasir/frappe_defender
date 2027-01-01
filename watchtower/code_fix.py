@@ -24,6 +24,8 @@ SELECT = re.compile(
 	r"(?:\s+limit\s+(?P<limit>\d+))?\s*;?$",
 	re.I | re.S,
 )
+UPDATE = re.compile(r"^update\s+(?P<table>`[^`]+`|\w+)\s+set\s+(?P<set>.+?)\s+where\s+(?P<where>.+)$", re.I)
+DELETE = re.compile(r"^delete\s+from\s+(?P<table>`[^`]+`|\w+)(?:\s+where\s+(?P<where>.+))?$", re.I)
 FIELD = re.compile(r"^`?(\w+)`?(?:\s+as\s+`?(\w+)`?)?$", re.I)
 CONDITION = re.compile(r"^`?(\w+)`?\s*(=|!=|<>|>=|<=|>|<|not\s+like|like|not\s+in|in)\s*(.+)$", re.I)
 WRITE_CALLS = {"set_value": "write", "delete_doc": "delete", "get_doc": "write", "db_set": "write"}
@@ -34,10 +36,14 @@ def suggest(rule: str, lines: list[str], line: int, reach: str = "none") -> list
 		tree = ast.parse("\n".join(lines))
 	except SyntaxError:
 		return []
-	if rule in ("sql-injection", "raw-sql-in-api"):
+	if rule in ("sql-injection", "raw-sql-in-api", "raw-sql"):
 		return _sql(tree, lines, line, reach)
 	if rule == "missing-permission-check":
 		return _permission(tree, lines, line)
+	if rule == "missing-type-hints":
+		fn = _enclosing(tree, line)
+		hinted = _type_hints(lines[fn.lineno - 1], fn, None) if fn else None
+		return _diff(lines, {fn.lineno: [hinted]}) if hinted else []
 	return []
 
 
@@ -195,24 +201,111 @@ def _value(raw: str, exprs: list[str]) -> str | None:
 	if marker:
 		return exprs[int(marker.group(1))]
 	if unquoted != raw and not MARK_RE.search(unquoted):
-		return repr(unquoted)
+		return f'"{unquoted}"' if '"' not in unquoted and "\\" not in unquoted else repr(unquoted)
 	if re.fullmatch(r"-?\d+(\.\d+)?", raw):
 		return raw
 	return None
 
 
-def _orm_call(text: str, exprs: list[str], reach: str, as_dict: bool) -> tuple[str, list[str]] | None:
-	"""frappe.get_list / get_all for a simple single-table SELECT, or None."""
+def _filters(where: str | None, exprs: list[str]) -> tuple[list[str], list[str]] | None:
+	"""A WHERE clause of ANDed simple conditions as filter entries ('"col": value'), or None."""
+	filters, names = [], []
+	if not where:
+		return filters, names
+	# ifnull(col, '') != '' is Frappe's "is set"; = '' is "not set".
+	where = re.sub(r"""ifnull\(\s*`?(\w+)`?\s*,\s*''\s*\)\s*(!=|<>)\s*''""", r"\1 is_set", where, flags=re.I)
+	where = re.sub(r"""ifnull\(\s*`?(\w+)`?\s*,\s*''\s*\)\s*=\s*''""", r"\1 not_set", where, flags=re.I)
+	if re.search(r"\bor\b|\(", where, re.I):
+		return None
+	for cond in re.split(r"\s+and\s+", where, flags=re.I):
+		state = re.fullmatch(r"(\w+) (is_set|not_set)", cond.strip())
+		if state:
+			filters.append(
+				f'"{state.group(1)}": ["is", "{"set" if state.group(2) == "is_set" else "not set"}"]'
+			)
+			continue
+		c = CONDITION.match(cond.strip())
+		if not c:
+			return None
+		column, op, raw = c.group(1), " ".join(c.group(2).lower().split()), c.group(3)
+		value = _value(raw, exprs)
+		if value is None:
+			return None
+		op = "!=" if op == "<>" else op
+		filters.append(f'"{column}": {value}' if op == "=" else f'"{column}": ["{op}", {value}]')
+		if value.isidentifier():
+			names.append(value)
+	return filters, names
+
+
+# Tables with the tab prefix that are not DocTypes, so the ORM cannot reach them by name.
+NOT_DOCTYPES = {"Series", "Singles", "SingleValues", "DefaultValue", "Sessions", "__Auth", "__global_search"}
+
+
+def _doctype(table: str) -> str | None:
+	table = table.strip("`")
+	name = table[3:] if table.startswith("tab") else None
+	return name if name and name not in NOT_DOCTYPES else None
+
+
+def _orm_write(text: str, exprs: list[str]) -> tuple[str, list[str], list[str]] | None:
+	"""frappe.db.set_value for a simple UPDATE, frappe.db.delete for a simple DELETE, or None."""
+	text = " ".join(text.split()).rstrip(";")
+	m = UPDATE.match(text)
+	if m:
+		doctype = _doctype(m.group("table"))
+		parsed = _filters(m.group("where"), exprs)
+		if not doctype or parsed is None or not parsed[0]:
+			return None
+		filters, names = parsed
+		values = []
+		for part in m.group("set").split(","):
+			a = re.match(r"^\s*`?(\w+)`?\s*=\s*(.+?)\s*$", part)
+			value = _value(a.group(2), exprs) if a else None
+			if value is None:
+				return None
+			values.append((a.group(1), value))
+			if value.isidentifier():
+				names.append(value)
+		# One document by name reads best as set_value(doctype, name, ...); otherwise pass filters.
+		target = (
+			filters[0].split(": ", 1)[1]
+			if len(filters) == 1 and filters[0].startswith('"name": ')
+			else "{" + ", ".join(filters) + "}"
+		)
+		if len(values) == 1:
+			args = [f'"{doctype}"', target, f'"{values[0][0]}"', values[0][1]]
+		else:
+			args = [f'"{doctype}"', target, "{" + ", ".join(f'"{k}": {v}' for k, v in values) + "}"]
+		args.append("update_modified=False")  # the raw UPDATE did not touch modified either
+		return "frappe.db.set_value", args, names
+	m = DELETE.match(text)
+	if m:
+		doctype = _doctype(m.group("table"))
+		parsed = _filters(m.group("where"), exprs)
+		if not doctype or parsed is None or not parsed[0]:
+			return None  # a DELETE with no WHERE is not something to rewrite by suggestion
+		filters, names = parsed
+		return "frappe.db.delete", [f'"{doctype}"', "{" + ", ".join(filters) + "}"], names
+	return None
+
+
+def _orm_call(
+	text: str, exprs: list[str], reach: str, as_dict: bool, flat: bool = False
+) -> tuple[str, list[str]] | None:
+	"""frappe.get_list / get_all for a simple single-table SELECT, or None. flat: sql_list, one value per row."""
 	m = SELECT.match(" ".join(text.split()))
 	if not m:
 		return None
-	table = m.group("table").strip("`")
-	if not table.startswith("tab") or " join " in text.lower():
+	doctype = _doctype(m.group("table"))
+	if not doctype or " join " in text.lower():
 		return None
-	doctype = table[3:]
 
-	fields = []
-	for raw in m.group("fields").split(","):
+	fields, distinct = [], False
+	field_text = m.group("fields")
+	if re.match(r"distinct\s+", field_text, re.I):
+		distinct, field_text = True, re.sub(r"^distinct\s+", "", field_text, flags=re.I)
+	for raw in field_text.split(","):
 		raw = raw.strip()
 		if raw == "*":
 			fields.append("*")
@@ -222,23 +315,10 @@ def _orm_call(text: str, exprs: list[str], reach: str, as_dict: bool) -> tuple[s
 			return None
 		fields.append(f"{f.group(1)} as {f.group(2)}" if f.group(2) else f.group(1))
 
-	filters, names = [], []
-	where = m.group("where")
-	if where:
-		if re.search(r"\bor\b|\(", where, re.I):
-			return None
-		for cond in re.split(r"\s+and\s+", where, flags=re.I):
-			c = CONDITION.match(cond.strip())
-			if not c:
-				return None
-			column, op, raw = c.group(1), " ".join(c.group(2).lower().split()), c.group(3)
-			value = _value(raw, exprs)
-			if value is None:
-				return None
-			op = "!=" if op == "<>" else op
-			filters.append(f'"{column}": {value}' if op == "=" else f'"{column}": ["{op}", {value}]')
-			if value.isidentifier():
-				names.append(value)
+	parsed = _filters(m.group("where"), exprs)
+	if parsed is None:
+		return None
+	filters, names = parsed
 
 	# Signed-in callers get get_list, which applies their permissions. Visitors have no read
 	# permission at all, and internal code is not called by users, so those keep get_all.
@@ -246,12 +326,19 @@ def _orm_call(text: str, exprs: list[str], reach: str, as_dict: bool) -> tuple[s
 	args = [f'"{doctype}"']
 	if filters:
 		args.append("filters={" + ", ".join(filters) + "}")
-	args.append("fields=[" + ", ".join(f'"{f}"' for f in fields) + "]")
+	if flat:
+		if len(fields) != 1 or fields[0] == "*" or " as " in fields[0]:
+			return None
+		args.append(f'pluck="{fields[0]}"')
+	else:
+		args.append("fields=[" + ", ".join(f'"{f}"' for f in fields) + "]")
+	if distinct:
+		args.append("distinct=True")
 	if m.group("order"):
 		args.append(f'order_by="{" ".join(m.group("order").replace("`", "").split())}"')
 	if m.group("limit"):
 		args.append(f"limit={m.group('limit')}")
-	if not as_dict:
+	if not as_dict and not flat:
 		args.append("as_list=True")  # frappe.db.sql returned tuples; keep the same shape
 	return fn, args, names
 
@@ -268,7 +355,13 @@ def _sql(tree, lines: list[str], line: int, reach: str) -> list[dict]:
 	indent = _indent(lines[call.lineno - 1])
 	replace, insert = {}, {}
 
-	orm = _orm_call(text, exprs, reach, as_dict) if getattr(call.func, "attr", "") == "sql" else None
+	kind = getattr(call.func, "attr", "")
+	if kind == "sql":
+		orm = _orm_call(text, exprs, reach, as_dict) or _orm_write(text, exprs)
+	elif kind == "sql_list":
+		orm = _orm_call(text, exprs, reach, False, flat=True)
+	else:
+		orm = None
 	if orm:
 		fn, args, names = orm
 		one_line = f"{fn}({', '.join(args)})"
@@ -318,19 +411,40 @@ def _sql(tree, lines: list[str], line: int, reach: str) -> list[dict]:
 	return _diff(lines, replace, insert)
 
 
-def _type_hints(def_line: str, fn, names: set[str]) -> str | None:
-	"""The def line with ': str' on the arguments that go into the query, when they have no hint.
+def _type_hints(def_line: str, fn, names: set[str] | None) -> str | None:
+	"""The def line with hints on the arguments that have none: only those in names, or all of
+	them when names is None. The type comes from the default (int, float, bool), else str.
 	Frappe checks hints on whitelisted methods, so a caller cannot send a list or dict instead."""
 	if not any(
 		isinstance(d, (ast.Call, ast.Attribute, ast.Name)) and "whitelist" in ast.unparse(d)
 		for d in fn.decorator_list
 	):
 		return None
-	bare = [a.arg for a in fn.args.args + fn.args.kwonlyargs if a.annotation is None and a.arg in names]
+	args = fn.args.args + fn.args.kwonlyargs
+	defaults = dict(
+		zip(
+			[a.arg for a in fn.args.args][len(fn.args.args) - len(fn.args.defaults) :],
+			fn.args.defaults,
+			strict=True,
+		)
+	)
+	defaults.update(
+		{a.arg: d for a, d in zip(fn.args.kwonlyargs, fn.args.kw_defaults, strict=True) if d is not None}
+	)
+	bare = [
+		a.arg for a in args if a.annotation is None and a.arg != "self" and (names is None or a.arg in names)
+	]
 	if not bare or not def_line.rstrip().endswith(":"):
 		return None
 	for name in bare:
-		def_line = re.sub(rf"(?<=[(,\s]){name}(?=\s*[,)=])", f"{name}: str", def_line, count=1)
+		default = defaults.get(name)
+		value = default.value if isinstance(default, ast.Constant) else ""
+		hint = {bool: "bool", int: "int", float: "float"}.get(type(value), "str")
+		if isinstance(default, ast.Constant) and default.value is None:
+			hint = "str | None"
+		# With a hint, PEP 8 puts spaces around the default's "=".
+		def_line = re.sub(rf"(?<=[(,\s]){name}\s*=\s*", f"{name}: {hint} = ", def_line, count=1)
+		def_line = re.sub(rf"(?<=[(,\s]){name}(?=\s*[,)])", f"{name}: {hint}", def_line, count=1)
 	return def_line
 
 

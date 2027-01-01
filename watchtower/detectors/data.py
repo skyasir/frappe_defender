@@ -10,6 +10,7 @@
 import os
 
 import frappe
+from frappe.query_builder.functions import Coalesce, Count, Max
 from frappe.utils import add_to_date, now_datetime
 
 from watchtower.alerts import raise_alert
@@ -37,12 +38,17 @@ def scan_exports():
 	if skip("alert_on_data_exfiltration"):
 		return
 	since = add_to_date(now_datetime(), minutes=-EXPORT_WINDOW)
-	rows = frappe.db.sql(
-		"""select user, count(*) as n, max(export_from) as latest from `tabAccess Log`
-		where creation >= %s and (coalesce(file_type, '') != '' or coalesce(export_from, '') != '')
-		group by user having count(*) >= %s""",
-		(since, EXPORT_THRESHOLD),
-		as_dict=True,
+	log = frappe.qb.DocType("Access Log")
+	rows = (
+		frappe.qb.from_(log)
+		.select(log.user, Count("*").as_("n"), Max(log.export_from).as_("latest"))
+		.where(
+			(log.creation >= since)
+			& ((Coalesce(log.file_type, "") != "") | (Coalesce(log.export_from, "") != ""))
+		)
+		.groupby(log.user)
+		.having(Count("*") >= EXPORT_THRESHOLD)
+		.run(as_dict=True)
 	)
 	for row in rows:
 		cache_key = f"watchtower:export_alerted:{row.user}"
