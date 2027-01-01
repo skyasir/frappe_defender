@@ -2,8 +2,8 @@
   <FrappeUIProvider>
     <DesktopShell>
       <template #sidebar>
-        <Sidebar aria-label="Watchtower">
-          <SidebarHeader title="Watchtower" :subtitle="boot.site" logo="/assets/watchtower/images/logo.svg" />
+        <Sidebar aria-label="Frappe Defender">
+          <SidebarHeader title="Frappe Defender" :subtitle="boot.site" logo="/assets/frappe_defender/images/logo.svg" />
           <SidebarItem label="Search" icon="lucide-search" @click="searching = true">
             <template #suffix><KeyboardShortcut combo="Mod+K" class="mr-1" /></template>
           </SidebarItem>
@@ -112,7 +112,7 @@ import ScanDialog from '@/components/ScanDialog.vue'
 import { boot, useAccess, useCode, useDashboard } from '@/data/api'
 
 const POLL_MS = 20_000
-const SEEN_KEY = 'watchtower_seen_attack'
+const SEEN_KEY = 'frappe_defender_seen_attack'
 
 const { colorScheme, setColorScheme } = useColorScheme()
 const route = useRoute()

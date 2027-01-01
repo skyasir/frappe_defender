@@ -1,5 +1,5 @@
 <!-- One finding, for deciding what to do now: who can reach it and what an attacker gets, the code
-and the fix, and Block this method right there. Calls Watchtower logs arrive live. -->
+and the fix, and Block this method right there. Calls Frappe Defender logs arrive live. -->
 <template>
   <PageHeader>
     <div class="flex min-w-0 items-center gap-1 text-lg">
@@ -70,10 +70,10 @@ and the fix, and Block this method right there. Calls Watchtower logs arrive liv
       </div>
     </section>
 
-    <!-- Calls Watchtower saw -->
+    <!-- Calls Frappe Defender saw -->
     <section v-if="data.can_block" class="flex flex-col gap-2">
       <h2 class="flex items-center gap-2 text-lg font-semibold text-ink-gray-8">
-        Calls Watchtower saw
+        Calls Frappe Defender saw
         <span v-if="data.attempt_count" class="text-base font-normal text-ink-gray-5">{{ data.attempt_count }}</span>
       </h2>
       <p v-if="!attempts.length" class="flex items-center gap-2 text-sm text-ink-gray-5">
@@ -147,7 +147,7 @@ const rule = computed<any>(() => res.data?.rule || {})
 const reach = computed(() => reachInfo[f.value?.reach || 'none'] || reachInfo.none)
 const tabs = (text: string) => text.replace(/\t/g, '    ')
 
-// Calls to this method arrive over the socket as Watchtower logs them.
+// Calls to this method arrive over the socket as Frappe Defender logs them.
 const attempts = ref<any[]>([])
 const fresh = reactive(new Set<string>())
 watch(
@@ -165,8 +165,8 @@ function onAttempt(a: any) {
   if (a.stopped) toast.error(`Stopped a call to ${fn} from ${a.ip_address || 'an unknown IP'}`)
   else toast.warning(`${a.signal} attempt on ${fn} from ${a.ip_address || 'an unknown IP'}`)
 }
-onMounted(() => getSocket().on('watchtower_attempt', onAttempt))
-onBeforeUnmount(() => getSocket().off('watchtower_attempt', onAttempt))
+onMounted(() => getSocket().on('frappe_defender_attempt', onAttempt))
+onBeforeUnmount(() => getSocket().off('frappe_defender_attempt', onAttempt))
 
 const blockCall = useAction('code_scan.block_method')
 const unblockCall = useAction('code_scan.unblock_method')
@@ -175,7 +175,7 @@ function block() {
   dialog.confirm({
     title: `Block ${fn}?`,
     message:
-      'Every call to this method gets "403 Blocked by Watchtower" and raises an alert, until you unblock it. Anything on your site that uses it stops working too.',
+      'Every call to this method gets "403 Blocked by Frappe Defender" and raises an alert, until you unblock it. Anything on your site that uses it stops working too.',
     confirmLabel: 'Block method',
     theme: 'red',
     onConfirm: async () => {

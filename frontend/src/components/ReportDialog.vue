@@ -48,7 +48,7 @@ const open = defineModel<boolean>('open', { default: false })
 const body = ref('')
 
 const draft = useCall<any, { alert: string }>({
-  url: '/api/v2/method/watchtower.api.report.get_report_draft',
+  url: '/api/v2/method/frappe_defender.api.report.get_report_draft',
   method: 'GET',
   immediate: false,
   params: () => ({ alert: props.alert as string }),

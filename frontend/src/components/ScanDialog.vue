@@ -1,4 +1,4 @@
-<!-- The live scan: each check appears as Watchtower finishes it on the server, then the new score. -->
+<!-- The live scan: each check appears as Frappe Defender finishes it on the server, then the new score. -->
 <template>
   <Dialog v-model:open="open" :title="finished ? 'Scan done' : `Scanning ${boot.site}`" icon="lucide-scan-line" size="xl" :dismissible="finished || !!error">
     <div class="flex flex-col gap-4">
@@ -121,7 +121,7 @@ async function start() {
   error.value = ''
   open.value = true
   const socket = getSocket()
-  socket.on('watchtower_scan', onStep)
+  socket.on('frappe_defender_scan', onStep)
   await whenConnected()
   try {
     const res = await scan.submit()
@@ -132,7 +132,7 @@ async function start() {
   } catch (e: any) {
     error.value = e?.messages?.[0] || e?.message || 'The scan could not run.'
   } finally {
-    socket.off('watchtower_scan', onStep)
+    socket.off('frappe_defender_scan', onStep)
   }
 }
 

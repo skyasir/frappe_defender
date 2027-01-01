@@ -55,7 +55,7 @@ jspm_packages/
 .aider*
 
 # Studio app builds
-watchtower/public/app_builds
+frappe_defender/public/app_builds
 
 # AI tool files
 CLAUDE.md
@@ -64,8 +64,8 @@ AGENTS.md
 
 # frappe-ui build output and dependencies
 node_modules/
-watchtower/public/frontend/
-watchtower/www/watchtower.html
+frappe_defender/public/frontend/
+frappe_defender/www/defender.html
 
 # Linter cache
 .ruff_cache/

@@ -6,7 +6,7 @@
 
   <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 p-5">
     <p class="text-base text-ink-gray-6">
-      Watchtower tracks when each key was last changed. It keeps only a salted fingerprint and never reads or shows the
+      Frappe Defender tracks when each key was last changed. It keeps only a salted fingerprint and never reads or shows the
       values. Rotate a key at its provider first, then paste the new value into Frappe.
     </p>
 

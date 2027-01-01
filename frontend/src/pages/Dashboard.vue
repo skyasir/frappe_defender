@@ -62,7 +62,7 @@
             <div v-else class="flex flex-col items-center gap-2 py-6 text-center">
               <span class="lucide-shield-check size-6 text-ink-green-5" aria-hidden="true" />
               <p class="text-base font-medium text-ink-gray-9">Nothing to fix</p>
-              <p class="text-sm text-ink-gray-5">Every check passes. Watchtower scans again every day.</p>
+              <p class="text-sm text-ink-gray-5">Every check passes. Frappe Defender scans again every day.</p>
             </div>
           </Panel>
 

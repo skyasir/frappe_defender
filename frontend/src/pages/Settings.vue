@@ -120,7 +120,7 @@ const allToggles = [...toggles, { field: 'show_desk_popups', label: '', descript
 const form = ref<any>(null)
 const flags = reactive<Record<string, boolean>>({})
 
-const settings = useCall<any>({ url: '/api/v2/method/watchtower.api.dashboard.get_settings_form', method: 'GET' })
+const settings = useCall<any>({ url: '/api/v2/method/frappe_defender.api.dashboard.get_settings_form', method: 'GET' })
 watch(
   () => settings.data,
   (value) => {

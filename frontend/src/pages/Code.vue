@@ -7,7 +7,7 @@
 
   <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 p-5">
     <p class="text-base text-ink-gray-6">
-      Watchtower reads the Python in your custom apps and checks it against Frappe's own coding guidelines: the ORM
+      Frappe Defender reads the Python in your custom apps and checks it against Frappe's own coding guidelines: the ORM
       instead of raw SQL, permission checks, type hints, no code run from requests and no secrets in the code. It runs
       after every deploy and alerts you when new code opens a hole.
       <span v-if="code.data" class="text-ink-gray-5">
@@ -16,7 +16,7 @@
       </span>
     </p>
 
-    <!-- The four numbers that say how exposed the site is, and what Watchtower is doing about it -->
+    <!-- The four numbers that say how exposed the site is, and what Frappe Defender is doing about it -->
     <div v-if="facts" class="grid grid-cols-2 gap-3 md:grid-cols-4">
       <div v-for="x in factTiles" :key="x.label" class="flex flex-col gap-1 rounded-7 border border-outline-gray-2 px-4 py-3">
         <span class="flex items-center gap-1.5 text-sm text-ink-gray-5">
