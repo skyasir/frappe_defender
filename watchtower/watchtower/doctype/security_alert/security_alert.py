@@ -47,6 +47,29 @@ class SecurityAlert(Document):
 		user: DF.Link | None
 	# end: auto-generated types
 
+	def on_trash(self):
+		"""Desk can't delete alerts (no delete permission), so a delete means someone went around
+		that, with code or the console. Old alerts cleared by the log cleanup don't come here."""
+		from watchtower.utils import is_setup_run
+
+		if is_setup_run() or frappe.flags.in_uninstall:
+			return
+		from watchtower.alerts import raise_alert
+		from watchtower.detectors import actor, ip
+
+		raise_alert(
+			"Settings Weakened",
+			"Critical",
+			f"A Security Alert was deleted by {actor()}",
+			details=(
+				f"Deleted: {self.name}, {self.severity} {self.alert_type}: {self.subject}\n"
+				"Someone may be hiding their tracks. The deleted alert can be restored from the "
+				"Deleted Document list."
+			),
+			user=frappe.session.user,
+			ip_address=ip(),
+		)
+
 	@staticmethod
 	def clear_old_logs(days: int = 365):
 		"""Used by the log cleanup through `default_log_clearing_doctypes`."""

@@ -52,6 +52,9 @@
 
     <section class="flex flex-col gap-3">
       <h3 class="text-lg font-semibold text-ink-gray-9">What to watch</h3>
+      <p class="text-p-sm text-ink-gray-6">
+        Switching any of these off sends a Critical alert to every channel, in case it was not you.
+      </p>
       <Switch v-for="t in toggles" :key="t.field" v-model="flags[t.field]" :label="t.label" :description="t.description" />
       <div class="grid gap-4 sm:grid-cols-2">
         <FormControl v-model="form.failed_login_threshold" type="number" label="Failed logins before an alert" />
@@ -62,6 +65,15 @@
         type="textarea"
         label="Privileged roles"
         description="One role per line. Granting any of these sends a Critical alert."
+      />
+    </section>
+
+    <section class="flex flex-col gap-3">
+      <h3 class="text-lg font-semibold text-ink-gray-9">App code</h3>
+      <Switch
+        v-model="flags.code_scan_frappe_apps"
+        label="Also scan apps made by Frappe"
+        description="ERPNext, HRMS and other Frappe apps are reviewed by Frappe's own security team, so they are skipped by default."
       />
     </section>
 
@@ -102,7 +114,7 @@ const toggles = [
   { field: 'alert_on_risky_files', label: 'Public HTML, SVG, JavaScript or script files uploaded' },
   { field: 'alert_on_automation_burst', label: 'One user changing documents faster than a person can' },
 ].map((t) => ({ ...t, description: '' }))
-const allToggles = [...toggles, { field: 'show_desk_popups', label: '', description: '' }]
+const allToggles = [...toggles, { field: 'show_desk_popups', label: '', description: '' }, { field: 'code_scan_frappe_apps', label: '', description: '' }]
 
 const form = ref<any>(null)
 const flags = reactive<Record<string, boolean>>({})

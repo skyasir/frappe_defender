@@ -42,6 +42,7 @@ export const alertIcon: Record<string, string> = {
   'Mass Deletion': 'lucide-trash-2',
   'Risky File': 'lucide-file-warning',
   'Automation Burst': 'lucide-zap',
+  'App Code': 'lucide-file-code',
   'Possible Attack': 'lucide-siren',
   Scan: 'lucide-scan-line',
 }
@@ -98,6 +99,6 @@ export function parseDetails(details?: string) {
     } else if (part === 'steps') out.steps.push(line.replace(/^\d+\.\s*/, ''))
     else summary.push(line)
   }
-  out.summary = summary.join(' ')
+  out.summary = summary.join('\n')
   return out
 }

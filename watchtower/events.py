@@ -9,7 +9,14 @@ import frappe
 from frappe.utils import add_to_date, cint, get_user_display_id, now_datetime
 
 from watchtower.alerts import raise_alert
-from watchtower.utils import get_settings, is_setup_run, privileged_roles, setting_on, user_is_privileged
+from watchtower.utils import (
+	get_settings,
+	is_setup_run,
+	never_blocks,
+	privileged_roles,
+	setting_on,
+	user_is_privileged,
+)
 
 
 def _actor() -> str:
@@ -23,6 +30,7 @@ def _ip() -> str | None:
 # ------------------------------------------------------------------ User
 
 
+@never_blocks
 def user_validate(doc, method=None):
 	"""Note what changed before the save; Password fields are masked once saved."""
 	if is_setup_run():
@@ -39,6 +47,7 @@ def user_validate(doc, method=None):
 	doc.flags.watchtower_new_roles = sorted((new_roles - old_roles) & privileged_roles())
 
 
+@never_blocks
 def user_on_update(doc, method=None):
 	if is_setup_run() or doc.name == "Guest":
 		return
@@ -89,6 +98,7 @@ def user_on_update(doc, method=None):
 # ------------------------------------------------------------------ Server Script
 
 
+@never_blocks
 def server_script_on_update(doc, method=None):
 	if is_setup_run() or not setting_on("alert_on_server_script"):
 		return
@@ -118,6 +128,7 @@ def server_script_on_update(doc, method=None):
 # ------------------------------------------------------------------ Logins
 
 
+@never_blocks
 def activity_log_after_insert(doc, method=None):
 	"""Count failed logins per IP; alert once per window when the threshold is crossed."""
 	if doc.operation != "Login" or doc.status != "Failed" or not setting_on("alert_on_failed_logins"):
@@ -162,6 +173,7 @@ def activity_log_after_insert(doc, method=None):
 	)
 
 
+@never_blocks
 def on_login(login_manager):
 	"""Alert when a privileged user logs in from an IP they never used before."""
 	if not setting_on("alert_on_new_ip_login"):

@@ -10,12 +10,14 @@ from frappe.utils import cint
 
 from watchtower.alerts import raise_alert
 from watchtower.detectors import actor, ip, skip
+from watchtower.utils import never_blocks
 
 
 def _changed(doc, *fields) -> bool:
 	return bool(doc.flags.in_insert) or any(doc.has_value_changed(f) for f in fields)
 
 
+@never_blocks
 def webhook_on_update(doc, method=None):
 	if skip("alert_on_integrations") or not cint(doc.enabled):
 		return
@@ -37,6 +39,7 @@ def webhook_on_update(doc, method=None):
 	)
 
 
+@never_blocks
 def social_login_key_on_update(doc, method=None):
 	if skip("alert_on_integrations") or not cint(doc.enable_social_login):
 		return
@@ -53,6 +56,7 @@ def social_login_key_on_update(doc, method=None):
 	)
 
 
+@never_blocks
 def oauth_client_on_update(doc, method=None):
 	if skip("alert_on_integrations") or not _changed(doc, "redirect_uris", "scopes", "skip_authorization"):
 		return
@@ -70,6 +74,7 @@ def oauth_client_on_update(doc, method=None):
 	)
 
 
+@never_blocks
 def ldap_settings_on_update(doc, method=None):
 	if skip("alert_on_integrations") or not cint(doc.enabled):
 		return

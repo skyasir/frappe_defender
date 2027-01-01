@@ -38,7 +38,10 @@
   "rotation_days",
   "rotate_if_unchanged_since",
   "column_break_sec",
-  "fingerprint_salt"
+  "fingerprint_salt",
+  "code_section",
+  "code_scan_frappe_apps",
+  "code_scanned_on"
  ],
  "fields": [
   {
@@ -247,12 +250,30 @@
    "label": "Fingerprint Salt",
    "length": 100,
    "read_only": 1
+  },
+  {
+   "fieldname": "code_section",
+   "fieldtype": "Section Break",
+   "label": "App Code"
+  },
+  {
+   "default": "0",
+   "fieldname": "code_scan_frappe_apps",
+   "fieldtype": "Check",
+   "label": "Also scan apps made by Frappe",
+   "description": "Custom apps are always scanned. Apps published by Frappe Technologies (ERPNext, HRMS and others) are reviewed by Frappe's own security team, so they are left out unless you tick this."
+  },
+  {
+   "fieldname": "code_scanned_on",
+   "fieldtype": "Datetime",
+   "label": "Code Last Scanned On",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-30 18:00:00.000000",
+ "modified": "2027-01-01 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Watchtower",
  "name": "Watchtower Settings",

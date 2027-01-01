@@ -13,7 +13,7 @@ class SecurityScanItem(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
-		category: DF.Literal["Login", "Users", "Access", "Data", "Secrets", "Monitoring"]
+		category: DF.Literal["Login", "Users", "Access", "Data", "Secrets", "Monitoring", "App code"]
 		check: DF.Data | None
 		detail: DF.SmallText | None
 		fix_route: DF.Data | None

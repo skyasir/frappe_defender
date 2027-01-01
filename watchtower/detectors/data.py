@@ -14,6 +14,7 @@ from frappe.utils import add_to_date, now_datetime
 
 from watchtower.alerts import raise_alert
 from watchtower.detectors import actor, burst, ip, skip
+from watchtower.utils import never_blocks
 
 EXPORT_WINDOW, EXPORT_THRESHOLD = 10, 20
 DELETE_WINDOW, DELETE_THRESHOLD = 10, 50
@@ -61,6 +62,7 @@ def scan_exports():
 	frappe.db.commit()  # scheduled job: nothing else commits for us
 
 
+@never_blocks
 def any_on_trash(doc, method=None):
 	if skip("alert_on_data_exfiltration") or doc.doctype in QUIET_DELETES:
 		return
@@ -81,6 +83,7 @@ def any_on_trash(doc, method=None):
 	)
 
 
+@never_blocks
 def file_after_insert(doc, method=None):
 	if skip("alert_on_risky_files") or doc.is_folder or frappe.utils.cint(doc.is_private):
 		return
@@ -102,6 +105,7 @@ def file_after_insert(doc, method=None):
 	)
 
 
+@never_blocks
 def version_after_insert(doc, method=None):
 	# Only count changes made through web requests: background jobs and imports are bulk by design.
 	if skip("alert_on_automation_burst") or not getattr(frappe.local, "request", None):

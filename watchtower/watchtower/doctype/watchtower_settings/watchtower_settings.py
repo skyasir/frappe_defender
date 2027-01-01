@@ -5,6 +5,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from watchtower.utils import split_lines
+
 
 class WatchtowerSettings(Document):
 	# begin: auto-generated types
@@ -51,6 +53,58 @@ class WatchtowerSettings(Document):
 		if not self.privileged_roles:
 			self.privileged_roles = "System Manager"
 		self.validate_raven()
+
+	def on_update(self):
+		self.alert_if_weakened()
+
+	def alert_if_weakened(self):
+		"""Switching Watchtower's own alerts off is what an attacker would do first, so say so.
+
+		The alert also goes to the channels as they were before the change."""
+		from watchtower.utils import is_setup_run
+
+		before = self.get_doc_before_save()
+		if not before or is_setup_run():
+			return
+
+		changes = []
+		for df in self.meta.fields:
+			f = df.fieldname
+			if (f.startswith("alert_on_") or f == "show_desk_popups") and before.get(f) and not self.get(f):
+				changes.append(_("{0} was switched off").format(_(df.label)))
+
+		old_emails = set(split_lines(before.alert_email_recipients))
+		removed = old_emails - set(split_lines(self.alert_email_recipients))
+		if removed:
+			changes.append(_("Alert emails no longer go to {0}").format(", ".join(sorted(removed))))
+		if (before.raven_bot, before.raven_channel) != (self.raven_bot, self.raven_channel) and before.raven_channel:
+			changes.append(_("Raven alerts were moved or switched off"))
+		if before.telegram_chat_id and before.telegram_chat_id != self.telegram_chat_id:
+			changes.append(_("Telegram alerts were moved or switched off"))
+		if not changes:
+			return
+
+		from watchtower.alerts import raise_alert
+		from watchtower.detectors import actor, ip
+
+		raise_alert(
+			"Settings Weakened",
+			"Critical",
+			_("Watchtower monitoring changed by {0}").format(actor()),
+			details="\n".join(changes)
+			+ "\n\n"
+			+ _("If you did not make this change, turn these back on and check who has System Manager."),
+			user=frappe.session.user,
+			ip_address=ip(),
+			reference_doctype=self.doctype,
+			reference_name=self.name,
+			also_notify={
+				"emails": sorted(old_emails),
+				"raven_bot": before.raven_bot,
+				"raven_channel": before.raven_channel,
+				"telegram_chat_id": before.telegram_chat_id,
+			},
+		)
 
 	def validate_raven(self):
 		self.raven_bot = (self.raven_bot or "").strip()

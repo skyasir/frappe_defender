@@ -9,10 +9,11 @@ def run_scan(on_step=None) -> str:
 
 	``on_step`` is told about each step as it finishes, for the live scan view.
 	"""
+	from watchtower import code_scan
 	from watchtower.secret_inventory import refresh
 
 	step = on_step or (lambda **kw: None)
-	step(kind="start", total=len(checks.CHECKS) + 1)
+	step(kind="start", total=len(checks.CHECKS) + 2)
 	refresh()
 	secrets = frappe.get_all("Stored Secret", fields=["status"])
 	due = sum(s.status == "Rotate Now" for s in secrets)
@@ -23,6 +24,19 @@ def run_scan(on_step=None) -> str:
 		status="Warn" if due else "Pass",
 		detail=f"Fingerprinted {len(secrets)} stored secrets, {due} due for rotation. Values are never read out.",
 	)
+	try:
+		found = code_scan.run()
+		c = found["counts"]
+		step(
+			kind="code",
+			label="Reading custom app code",
+			category="App code",
+			status="Fail" if c["Critical"] + c["High"] else ("Warn" if c["Medium"] else "Pass"),
+			detail=f"Read the Python in {', '.join(found['apps']) or 'no custom apps'}: {found['open']} open findings.",
+		)
+	except Exception:
+		frappe.log_error(title="Watchtower: code scan failed")
+		step(kind="code", label="Reading custom app code", category="App code", status="Warn", detail="The code scan could not run.")
 	results = checks.run_all(
 		lambda r: step(kind="check", label=r.check, category=r.category, status=r.status, detail=r.detail)
 	)

@@ -8,6 +8,22 @@ def get_settings():
 	return frappe.get_cached_doc(SETTINGS)
 
 
+def never_blocks(fn):
+	"""For every hook Watchtower adds to other doctypes' saves, deletes and logins: a bug in
+	Watchtower is logged, and never stops the user's own save, delete or login."""
+	import functools
+
+	@functools.wraps(fn)
+	def wrapper(*args, **kwargs):
+		try:
+			return fn(*args, **kwargs)
+		except Exception:
+			frappe.log_error(title=f"Watchtower: {fn.__name__} failed (the save went ahead)")
+			return None
+
+	return wrapper
+
+
 def is_setup_run() -> bool:
 	"""True while the site is being installed, migrated or patched, or while Watchtower itself
 	undoes an attacker's change: no alerts then."""

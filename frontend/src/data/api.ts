@@ -10,6 +10,10 @@ export function useAccess() {
   return useCall<any>({ url: `${base}.api.incident.get_access`, method: 'GET', cacheKey: 'wt-access' })
 }
 
+export function useCode() {
+  return useCall<any>({ url: `${base}.code_scan.get_findings`, method: 'GET', cacheKey: 'wt-code' })
+}
+
 export function useIncident(name: () => string) {
   return useCall<any>({ url: `${base}.api.incident.get_incident`, method: 'GET', params: () => ({ name: name() }) })
 }

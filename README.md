@@ -21,7 +21,7 @@ It started after the [Frappe Cloud incident of 23 December 2026](https://docs.fr
 
 **Messages.** Every alert also goes out by email, to a [Raven](https://github.com/The-Commit-Company/raven) channel, or to Telegram. Raven posts come from a bot of your choice and link back to the alert.
 
-**Security score.** A daily scan runs 17 checks and gives a weighted score with a fix-it link for each problem. It covers 2FA, password policy and lockout, session length, signup, admin count, unused accounts, API keys, Server Scripts, Client Scripts, Webhooks, Guest permissions, secret rotation and alert channels.
+**Security score.** A daily scan runs 18 checks and gives a weighted score with a fix-it link for each problem. It covers 2FA, password policy and lockout, session length, signup, admin count, unused accounts, API keys, Server Scripts, Client Scripts, Webhooks, Guest permissions, secret rotation, alert channels and custom app code.
 
 **Stored secrets.** Watchtower lists every secret saved on the site, from `site_config.json` keys and every encrypted Password field, and shows when each one last changed. Rotation is detected on its own, by comparing salted fingerprints. **The secret values themselves are never stored, shown or sent.**
 
@@ -40,6 +40,10 @@ Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> to jump to any page. Theme, 
 **Access.** Everyone who can sign in to Desk, with their roles, 2FA, API key and last login. People who were made, given an admin role or an API key in the last week are flagged first, with a **Disable** button that also signs them out. **Require 2FA for admins** turns on two-factor login for every admin role.
 
 **Live scan.** **Run scan** opens a view of the scan as it runs on the server: each check appears with its result the moment it finishes, then the new score and how it moved since the last scan.
+
+**App code.** Watchtower reads the Python in your custom apps and points at the patterns behind most Frappe app holes: SQL built from strings, methods anyone can call without signing in, methods that skip permissions without checking who is calling, `eval` or shell commands, whole documents taken from the request, fetching a URL the caller chooses, and keys written into the code. Each finding shows the file and line, why it is risky and how to fix it, and can be ignored once you have checked it. The scan runs after every deploy (`bench migrate`) and with the daily scan, and raises an alert when new code adds a finding. It only reads files; it never imports or runs an app's code, and it masks any key it finds. Apps made by Frappe are skipped unless you switch them on in Settings.
+
+**Watchtower guards itself.** An attacker's first move is to switch the alarm off, so switching off an alert, or removing an alert email, Raven channel or Telegram chat, raises a Critical alert that also goes to the channels as they were before. Security Alerts can't be deleted from Desk, and deleting one anyway raises an alert. Uninstalling Watchtower sends an alert first. A bug in Watchtower never blocks a save or a login: the error is logged and the save goes ahead. See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 **Report to Frappe.** On Frappe Cloud sites, every alert has a **Report to Frappe** button. It drafts an incident report with the site, the event, the time, the IP and recent login activity, and never includes secrets. One click copies the report and opens a new ticket on the Frappe support portal with the subject filled in. Nothing is sent until you submit the ticket yourself.
 
@@ -61,6 +65,8 @@ Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> to jump to any page. Theme, 
 | Sabotage | Bulk deletions by one user | Mass Deletion |
 | Malicious files | Public HTML, SVG, JavaScript and script files | Risky File |
 | Scripts and AI agents | One user changing documents faster than a person can | Automation Burst |
+| Holes in custom apps | New risky code after a deploy: SQL built from strings, open guest methods, missing permission checks, `eval` and shell commands, SSRF, keys in the code | App Code |
+| Covering their tracks | Watchtower alerts switched off, alert channels removed, alerts deleted, Watchtower uninstalled | Settings Weakened |
 | Several of the above together | Two or more different kinds within the window | Possible Attack |
 
 Each detector can be turned off in **Settings**.
@@ -150,53 +156,21 @@ bench --site your-test-site run-tests --app watchtower
 
 Taken on a local test site. The alerts are made-up examples.
 
-**Dashboard:** the live attack banner, security score and its trend, the security checks to fix first, logins, recent alerts and the attack surface.
+**Dashboard:** the live attack banner, security score, the checks to fix first, recent alerts and the attack surface.
 
 ![Watchtower dashboard](docs/screenshots/dashboard-light.png)
-
-**Dark theme:** switch from the profile menu.
-
-![Watchtower dashboard, dark theme](docs/screenshots/dashboard-dark.png)
 
 **Desk pop-up:** every signed-in System Manager sees it the moment several risky changes happen together.
 
 ![Possible attack pop-up in the desk](docs/screenshots/desk-popup.png)
 
-**Attack pop-up in Watchtower:** opens on any Watchtower page when an attack is detected, with the number of changes, the IP and when it started.
-
-![Attack dialog](docs/screenshots/attack-dialog.png)
-
-**Alert page:** three steps, one at a time: what happened, investigate every change, then respond. Undo each change with one click, tick off the rest, and keep a log of who did what.
+**Alert page:** what happened, every change made, then undo them with one click and work through the rest.
 
 ![Alert page](docs/screenshots/attack-page.png)
 
-**Live scan:** each check appears as the server finishes it, then the new score.
+**App code:** risky code in your custom apps, worst first, with the line, why it matters and how to fix it.
 
-![Live scan](docs/screenshots/scan.png)
-
-**Access:** who can sign in, flagged first, with 2FA, API keys and last login.
-
-![Access](docs/screenshots/access.png)
-
-**Alerts:** every security event, filtered by open or checked, severity or search. Open one to see its page.
-
-![Alerts](docs/screenshots/alerts.png)
-
-**Report to Frappe:** a ready-made incident report for the Frappe support portal. It contains no secrets.
-
-![Report to Frappe](docs/screenshots/report-to-frappe.png)
-
-**Security checks:** every check, worst first, with how to fix it and a link to the setting.
-
-![Security checks](docs/screenshots/checks.png)
-
-**Secrets:** each stored secret and its rotation status. Values are never stored or shown.
-
-![Secrets](docs/screenshots/secrets.png)
-
-**Settings:** where alerts go, live pop-ups and which detectors are on.
-
-![Settings](docs/screenshots/settings.png)
+![App code](docs/screenshots/code.png)
 
 ## Disclaimer
 
