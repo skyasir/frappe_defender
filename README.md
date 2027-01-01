@@ -144,7 +144,7 @@ bench --site your-test-site run-tests --app watchtower
 
 Taken on a local test site. The alerts are made-up examples.
 
-**Dashboard:** live threat status, score, login and alert trends, attack surface, breach checklist and what to fix.
+**Dashboard:** the live attack banner, security score and its trend, what to fix first, logins, recent alerts, the breach checklist and the attack surface.
 
 ![Watchtower dashboard](docs/screenshots/dashboard-light.png)
 
@@ -156,17 +156,25 @@ Taken on a local test site. The alerts are made-up examples.
 
 ![Possible attack pop-up in the desk](docs/screenshots/desk-popup.png)
 
-**Attack alert in Watchtower:** what happened, and Report to Frappe in one click.
+**Attack pop-up in Watchtower:** opens on any Watchtower page when an attack is detected.
 
 ![Attack dialog](docs/screenshots/attack-dialog.png)
 
-**Alerts:** every security event, with Report to Frappe and Checked on each one.
+**Alert page:** what happened minute by minute, what to do now, and Report to Frappe in one click.
+
+![Alert page](docs/screenshots/attack-page.png)
+
+**Alerts:** every security event, filtered by open or checked, severity or search. Open one to see its page.
 
 ![Alerts](docs/screenshots/alerts.png)
 
 **Report to Frappe:** a ready-made incident report for the Frappe support portal. It contains no secrets.
 
 ![Report to Frappe](docs/screenshots/report-to-frappe.png)
+
+**What to fix:** every check, worst first, with how to fix it and a link to the setting.
+
+![What to fix](docs/screenshots/checks.png)
 
 **Secrets:** each stored secret and its rotation status. Values are never stored or shown.
 
