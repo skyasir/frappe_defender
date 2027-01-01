@@ -72,13 +72,13 @@ def check(alert_type: str) -> str | None:
 		order_by="creation desc",
 	)
 	if existing:
-		# Keep one attack alert per window, with the timeline brought up to date.
-		frappe.db.set_value(
-			"Security Alert",
-			existing,
-			{"subject": subject, "details": details, "acknowledged": 0},
-			update_modified=False,
-		)
+		# Keep one attack alert per window, with the timeline brought up to date. A new change
+		# reopens an incident that was marked resolved.
+		values = {"subject": subject, "details": details, "acknowledged": 0}
+		if frappe.db.get_value("Security Alert", existing, "incident_status") == "Resolved":
+			values["incident_status"] = "Open"
+		frappe.db.set_value("Security Alert", existing, values, update_modified=False)
+		_link(rows, existing)
 		from watchtower.live import notify
 
 		notify(frappe.get_doc("Security Alert", existing), bell=False)
@@ -86,7 +86,15 @@ def check(alert_type: str) -> str | None:
 
 	from watchtower.alerts import raise_alert
 
-	return raise_alert("Possible Attack", "Critical", subject, details)
+	name = raise_alert("Possible Attack", "Critical", subject, details)
+	_link(rows, name)
+	return name
+
+
+def _link(rows, attack: str):
+	"""Point each change at its attack, so the alert page can list and undo them."""
+	for r in rows:
+		frappe.db.set_value("Security Alert", r.name, "attack", attack, update_modified=False)
 
 
 def describe(rows, window: int) -> str:

@@ -1,6 +1,6 @@
 <template>
-  <div class="flex items-start gap-3 rounded-lg px-2 py-2.5">
-    <span class="flex size-8 shrink-0 items-center justify-center rounded-lg" :class="statusTile[item.status]">
+  <div class="flex items-start gap-3 rounded-6 px-2 py-2.5">
+    <span class="flex size-8 shrink-0 items-center justify-center rounded-6" :class="statusTile[item.status]">
       <span class="size-4" :class="statusIcon[item.status]" aria-hidden="true" />
     </span>
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">

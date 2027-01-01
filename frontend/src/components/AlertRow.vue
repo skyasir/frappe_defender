@@ -1,9 +1,9 @@
 <template>
   <router-link
     :to="{ name: 'Alert', params: { name: alert.name } }"
-    class="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-surface-gray-2"
+    class="flex items-center gap-3 rounded-6 px-2 py-2 transition-colors hover:bg-surface-gray-2"
   >
-    <span class="flex size-8 shrink-0 items-center justify-center rounded-lg" :class="severityTile[alert.severity]">
+    <span class="flex size-8 shrink-0 items-center justify-center rounded-6" :class="severityTile[alert.severity]">
       <span class="size-4" :class="alertIcon[alert.alert_type] || 'lucide-bell'" aria-hidden="true" />
     </span>
     <span class="flex min-w-0 flex-1 flex-col gap-0.5">

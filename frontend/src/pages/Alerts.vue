@@ -22,7 +22,7 @@
     <div v-if="alerts.loading && !alerts.data" class="flex justify-center py-16">
       <LoadingIndicator class="size-6 text-ink-gray-5" />
     </div>
-    <div v-else-if="!rows.length" class="rounded-xl border border-outline-gray-2 p-10 text-center text-base text-ink-gray-6">
+    <div v-else-if="!rows.length" class="rounded-7 border border-outline-gray-2 p-10 text-center text-base text-ink-gray-6">
       {{ tab === 'open' && !query && !severity ? 'No unchecked alerts. All quiet.' : 'No alerts match.' }}
     </div>
 
@@ -46,7 +46,7 @@
           >
             <td class="py-2.5 pr-4">
               <div class="flex min-w-0 items-center gap-3">
-                <span class="flex size-8 shrink-0 items-center justify-center rounded-lg" :class="severityTile[a.severity]">
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-6" :class="severityTile[a.severity]">
                   <span class="size-4" :class="alertIcon[a.alert_type] || 'lucide-bell'" aria-hidden="true" />
                 </span>
                 <div class="flex min-w-0 flex-col">

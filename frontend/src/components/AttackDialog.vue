@@ -6,7 +6,7 @@
         <p class="text-sm text-ink-gray-6">{{ timeAgo(alert.creation) }}. Open it to see each change and stop them, step by step.</p>
       </div>
       <dl class="grid gap-3 sm:grid-cols-3">
-        <div v-for="f in facts" :key="f.label" class="flex flex-col gap-0.5 rounded-lg bg-surface-gray-2 px-3 py-2.5">
+        <div v-for="f in facts" :key="f.label" class="flex flex-col gap-0.5 rounded-6 bg-surface-gray-2 px-3 py-2.5">
           <dt class="text-sm text-ink-gray-6">{{ f.label }}</dt>
           <dd class="truncate text-base font-medium text-ink-gray-9" :class="f.mono && 'font-mono'">{{ f.value }}</dd>
         </div>

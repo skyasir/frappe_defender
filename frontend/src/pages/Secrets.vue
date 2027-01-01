@@ -13,7 +13,7 @@
     <div v-if="secrets.loading && !secrets.data" class="flex justify-center py-16">
       <LoadingIndicator class="size-6 text-ink-gray-5" />
     </div>
-    <div v-else-if="!secrets.data?.length" class="rounded-xl border border-outline-gray-2 p-10 text-center text-ink-gray-6">
+    <div v-else-if="!secrets.data?.length" class="rounded-7 border border-outline-gray-2 p-10 text-center text-ink-gray-6">
       No stored secrets found yet. Press Refresh to look again.
     </div>
     <div v-else class="overflow-x-auto">
@@ -29,7 +29,7 @@
           <tr v-for="s in sorted" :key="s.name" class="border-b border-outline-gray-1">
             <td class="py-2.5 pr-4">
               <div class="flex min-w-0 items-center gap-3">
-                <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-gray-2 text-ink-gray-6">
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-6 bg-surface-gray-2 text-ink-gray-6">
                   <span class="lucide-key-round size-4" aria-hidden="true" />
                 </span>
                 <div class="flex min-w-0 flex-col">

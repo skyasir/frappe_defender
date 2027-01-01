@@ -18,7 +18,11 @@
   "delivery_status",
   "delivery_log",
   "acknowledged",
-  "reported_on"
+  "reported_on",
+  "incident_section",
+  "incident_status",
+  "attack",
+  "steps_done"
  ],
  "fields": [
   {
@@ -118,12 +122,43 @@
    "fieldtype": "Datetime",
    "label": "Reported to Frappe On",
    "read_only": 1
+  },
+  {
+   "fieldname": "incident_section",
+   "fieldtype": "Section Break",
+   "label": "Incident"
+  },
+  {
+   "default": "Open",
+   "fieldname": "incident_status",
+   "fieldtype": "Select",
+   "in_list_view": 0,
+   "in_standard_filter": 1,
+   "label": "Incident Status",
+   "options": "Open\nInvestigating\nResolved",
+   "description": "Open until someone starts on it; Resolved marks it checked."
+  },
+  {
+   "fieldname": "attack",
+   "fieldtype": "Link",
+   "label": "Part of Attack",
+   "options": "Security Alert",
+   "read_only": 1,
+   "description": "The Possible Attack alert this change belongs to."
+  },
+  {
+   "fieldname": "steps_done",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Steps Done",
+   "read_only": 1,
+   "description": "The response steps ticked off, one per line."
   }
  ],
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-28 03:00:00.000000",
+ "modified": "2027-01-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Watchtower",
  "name": "Security Alert",

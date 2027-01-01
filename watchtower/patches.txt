@@ -7,3 +7,4 @@
 watchtower.patches.v0_1.set_live_alert_defaults
 watchtower.patches.v0_1.enable_new_detectors
 watchtower.patches.v0_1.remove_slack_webhook
+watchtower.patches.v0_2.set_incident_status

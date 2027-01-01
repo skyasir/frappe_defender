@@ -2,7 +2,7 @@
   <!-- Calm: one quiet line. -->
   <div
     v-if="threat.level === 'Calm'"
-    class="flex items-center gap-3 rounded-xl border border-outline-gray-2 px-4 py-3"
+    class="flex items-center gap-3 rounded-7 border border-outline-gray-2 px-4 py-3"
   >
     <span class="lucide-shield-check size-5 text-ink-green-5" aria-hidden="true" />
     <p class="flex-1 text-base text-ink-gray-7">
@@ -17,13 +17,13 @@
   <!-- Under attack or suspicious: the headline, the facts and what to do. -->
   <section
     v-else
-    class="flex flex-col gap-4 rounded-xl border p-5"
+    class="flex flex-col gap-4 rounded-7 border p-5"
     :class="attack ? 'border-outline-red-2' : 'border-outline-amber-2'"
   >
     <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
       <div class="flex flex-1 items-start gap-4">
         <span
-          class="relative flex size-14 shrink-0 items-center justify-center rounded-xl"
+          class="relative flex size-14 shrink-0 items-center justify-center rounded-7"
           :class="attack ? 'bg-surface-red-2 text-ink-red-5' : 'bg-surface-amber-2 text-ink-amber-5'"
         >
           <span class="size-6" :class="attack ? 'lucide-siren' : 'lucide-shield-alert'" aria-hidden="true" />

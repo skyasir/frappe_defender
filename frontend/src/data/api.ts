@@ -6,6 +6,14 @@ export function useDashboard() {
   return useCall<any>({ url: `${base}.api.dashboard.get_dashboard`, method: 'GET', cacheKey: 'sg-dashboard' })
 }
 
+export function useAccess() {
+  return useCall<any>({ url: `${base}.api.incident.get_access`, method: 'GET', cacheKey: 'wt-access' })
+}
+
+export function useIncident(name: () => string) {
+  return useCall<any>({ url: `${base}.api.incident.get_incident`, method: 'GET', params: () => ({ name: name() }) })
+}
+
 export function useAction<T = any>(path: string) {
   return useCall<T, any>({ url: `${base}.${path}`, method: 'POST', immediate: false })
 }
