@@ -1,6 +1,6 @@
 """Pop-ups and bell notifications, sent the moment an alert is raised.
 
-Email, Slack and Telegram go out from a background job (see alerts.deliver). Pop-ups
+Email, Raven and Telegram go out from a background job (see alerts.deliver). Pop-ups
 go out over Frappe's realtime socket when the request commits, so a System Manager
 who is signed in sees the alert at once, even if the background workers are busy.
 """

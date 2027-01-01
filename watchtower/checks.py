@@ -374,7 +374,7 @@ def alert_channel() -> Result:
 		name
 		for name, on in (
 			("email", True),
-			("Slack", s.get_password("slack_webhook_url", raise_exception=False)),
+			("Raven", s.raven_bot and s.raven_channel),
 			("Telegram", s.get_password("telegram_bot_token", raise_exception=False) and s.telegram_chat_id),
 		)
 		if on
@@ -385,7 +385,7 @@ def alert_channel() -> Result:
 		"Pass" if len(channels) > 1 else "Warn",
 		"Medium",
 		f"Alerts go to: {', '.join(channels)}.",
-		"Add a Slack or Telegram channel. Attacks move in minutes; email alone is slow.",
+		"Add a Raven channel or Telegram. Attacks move in minutes; email alone is slow.",
 		"/desk/watchtower-settings",
 	)
 

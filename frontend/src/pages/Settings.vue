@@ -16,12 +16,14 @@
         label="Email recipients"
         description="One email per line. Leave empty to alert every System Manager."
       />
-      <FormControl
-        v-model="form.slack_webhook_url"
-        type="password"
-        label="Slack webhook URL"
-        :description="form.has_slack_webhook_url ? 'Saved. Type a new URL to replace it.' : 'Not set.'"
-      />
+      <div class="grid gap-4 sm:grid-cols-2">
+        <FormControl
+          v-model="form.raven_bot"
+          label="Raven bot"
+          description="Create a bot in Raven under Bots. Needs the Raven app on this site."
+        />
+        <FormControl v-model="form.raven_channel" label="Raven channel" description="The channel's name or ID." />
+      </div>
       <div class="grid gap-4 sm:grid-cols-2">
         <FormControl
           v-model="form.telegram_bot_token"
@@ -110,7 +112,7 @@ watch(
   () => settings.data,
   (value) => {
     if (!value) return
-    form.value = { ...value, slack_webhook_url: '', telegram_bot_token: '' }
+    form.value = { ...value, telegram_bot_token: '' }
     for (const t of allToggles) flags[t.field] = !!value[t.field]
   },
   { immediate: true },

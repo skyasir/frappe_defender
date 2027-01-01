@@ -19,7 +19,7 @@ It started after the [Frappe Cloud incident of 23 December 2026](https://docs.fr
 
 **Possible attack in progress.** Any one risky change can be routine. Two or more different ones close together are how a takeover looks, so Watchtower raises one Critical alert that lists what happened, minute by minute, and the steps to take now. The window is 60 minutes by default.
 
-**Messages.** Every alert also goes out by email, Slack or Telegram.
+**Messages.** Every alert also goes out by email, to a [Raven](https://github.com/The-Commit-Company/raven) channel, or to Telegram. Raven posts come from a bot of your choice and link back to the alert.
 
 **Security score.** A daily scan runs 17 checks and gives a weighted score with a fix-it link for each problem. It covers 2FA, password policy and lockout, session length, signup, admin count, unused accounts, API keys, Server Scripts, Client Scripts, Webhooks, Guest permissions, secret rotation and alert channels.
 

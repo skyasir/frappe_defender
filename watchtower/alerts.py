@@ -1,4 +1,4 @@
-"""Records Security Alerts and delivers them by email, Slack and Telegram.
+"""Records Security Alerts and delivers them by email, Raven and Telegram.
 
 Pop-ups and bell notifications are sent from live.py, and attack patterns are spotted in attack.py.
 
@@ -74,8 +74,8 @@ def deliver(alert: str):
 			)
 		)
 
-	if slack := settings.get_password("slack_webhook_url", raise_exception=False):
-		results["slack"] = _try(lambda: _post(slack, json={"text": text}))
+	if settings.raven_bot and settings.raven_channel:
+		results["raven"] = _try(lambda: _send_raven(settings.raven_bot, settings.raven_channel, doc, text))
 
 	token = settings.get_password("telegram_bot_token", raise_exception=False)
 	if token and settings.telegram_chat_id:
@@ -114,6 +114,18 @@ def _format(doc) -> str:
 		lines.append(doc.details)
 	lines.append(get_url_to_form(doc.doctype, doc.name))
 	return "\n".join(lines)
+
+
+def _send_raven(bot: str, channel: str, doc, text: str):
+	"""Post the alert in a Raven channel as a bot, linked to the Security Alert."""
+	if "raven" not in frappe.get_installed_apps():
+		raise RuntimeError("Raven is not installed on this site")
+	frappe.get_doc("Raven Bot", bot).send_message(
+		channel_id=channel,
+		text=frappe.utils.escape_html(text).replace("\n", "<br>"),
+		link_doctype=doc.doctype,
+		link_document=doc.name,
+	)
 
 
 def _post(url: str, **kwargs):

@@ -8,6 +8,8 @@ from watchtower.utils import SETTINGS, get_settings, split_lines
 
 SETTING_FIELDS = (
 	"alert_email_recipients",
+	"raven_bot",
+	"raven_channel",
 	"telegram_chat_id",
 	"alert_on_new_user",
 	"alert_on_privileged_role",
@@ -32,7 +34,7 @@ SETTING_FIELDS = (
 	"rotation_days",
 	"rotate_if_unchanged_since",
 )
-PASSWORD_FIELDS = ("slack_webhook_url", "telegram_bot_token")
+PASSWORD_FIELDS = ("telegram_bot_token",)
 ALERT_FIELDS = [
 	"name",
 	"alert_type",

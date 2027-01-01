@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Yasir Shaikh and contributors
 # For license information, please see license.txt
 
+import frappe
+from frappe import _
 from frappe.model.document import Document
 
 
@@ -34,10 +36,11 @@ class WatchtowerSettings(Document):
 		failed_login_window: DF.Int
 		fingerprint_salt: DF.Password | None
 		privileged_roles: DF.SmallText | None
+		raven_bot: DF.Data | None
+		raven_channel: DF.Data | None
 		rotate_if_unchanged_since: DF.Date | None
 		rotation_days: DF.Int
 		show_desk_popups: DF.Check
-		slack_webhook_url: DF.Password | None
 		telegram_bot_token: DF.Password | None
 		telegram_chat_id: DF.Data | None
 	# end: auto-generated types
@@ -47,3 +50,23 @@ class WatchtowerSettings(Document):
 			self.failed_login_threshold = 3
 		if not self.privileged_roles:
 			self.privileged_roles = "System Manager"
+		self.validate_raven()
+
+	def validate_raven(self):
+		self.raven_bot = (self.raven_bot or "").strip()
+		self.raven_channel = (self.raven_channel or "").strip()
+		if not self.raven_bot and not self.raven_channel:
+			return
+		if "raven" not in frappe.get_installed_apps():
+			frappe.throw(_("Install the Raven app on this site to send alerts to Raven."))
+		if not (self.raven_bot and self.raven_channel):
+			frappe.throw(_("Set both the Raven bot and the Raven channel, or leave both empty."))
+		if not frappe.db.exists("Raven Bot", self.raven_bot):
+			frappe.throw(_("Raven bot {0} was not found.").format(frappe.bold(self.raven_bot)))
+		# Accept a channel's name as well as its ID, and keep the ID.
+		channel = frappe.db.exists("Raven Channel", self.raven_channel) or frappe.db.get_value(
+			"Raven Channel", {"channel_name": self.raven_channel, "is_direct_message": 0}, "name"
+		)
+		if not channel:
+			frappe.throw(_("Raven channel {0} was not found.").format(frappe.bold(self.raven_channel)))
+		self.raven_channel = channel
