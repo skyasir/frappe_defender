@@ -58,7 +58,7 @@ RULES = {
 	"sql-injection": {
 		"title": "SQL built from strings",
 		"why": "Values are pasted into the SQL text. If any of them comes from a request, a caller can change the query: read other records, skip permissions or damage data.",
-		"fix": "Pass values as parameters: frappe.db.sql('... where name = %(name)s', {'name': name}). Or use frappe.get_all / frappe.qb, which escape for you.",
+		"fix": "Frappe recommends frappe.get_list (it applies the caller's permissions) or frappe.get_all for reads, and frappe.qb for joins and totals, e.g. si = frappe.qb.DocType('Sales Invoice'); frappe.qb.from_(si).select(si.name).where(si.customer == customer).run(): they pass values safely. If the SQL must stay, pass values as parameters: frappe.db.sql('... where name = %(name)s', {'name': name}). Give whitelisted arguments type hints (name: str) so Frappe rejects a list or dict.",
 	},
 	"guest-api": {
 		"title": "Method open to signed-out visitors",
@@ -68,7 +68,12 @@ RULES = {
 	"missing-permission-check": {
 		"title": "Skips permissions without checking the caller",
 		"why": "Whoever can call this method acts with ignore_permissions, so they can read or change records their role does not allow. Without a check, that can be any signed-in user, even a website user.",
-		"fix": "Check first: frappe.only_for('Role'), doc.check_permission('write') or frappe.has_permission(...). Then drop ignore_permissions if you can.",
+		"fix": "Check the caller first: frappe.has_permission('DocType', 'write', name, throw=True), doc.check_permission('write'), or frappe.only_for('Role'). Then drop ignore_permissions, and read with frappe.get_list instead of frappe.get_all(ignore_permissions=True).",
+	},
+	"raw-sql-in-api": {
+		"title": "Raw SQL in an API method",
+		"why": "frappe.db.sql never checks permissions. Whoever can call this method gets what the query selects, whatever their role allows.",
+		"fix": "Frappe recommends frappe.get_list for reads, which applies the caller's permissions, or frappe.qb.get_query(..., ignore_permissions=False) for bigger queries. If the SQL stays, check the caller first with frappe.has_permission or frappe.only_for.",
 	},
 	"code-from-input": {
 		"title": "Runs code or commands",
@@ -316,10 +321,35 @@ def scan_file(source: str, app: str, path: str) -> tuple[list[Finding], int]:
 	for c in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
 		if _attr_name(c.func) in ("sql", "sql_list", "multisql") and c.args:
 			pasted = _sql_text(c.args[0])
-			if pasted is None:
-				continue
 			fn = inside.get(id(c))
 			in_api = fn is not None and _whitelist(fn) is not None
+			if pasted is None:
+				# Safe from injection, but raw SQL skips permissions: Frappe recommends get_list.
+				query = c.args[0].value if isinstance(c.args[0], ast.Constant) else ""
+				checked = (
+					any(
+						_attr_name(n.func) in PERMISSION_CALLS
+						for n in ast.walk(fn)
+						if isinstance(n, ast.Call)
+					)
+					if fn
+					else True
+				)
+				if (
+					in_api
+					and isinstance(query, str)
+					and re.match(r"\s*select\b", query, re.I)
+					and not checked
+				):
+					guest = _is_guest(_whitelist(fn))
+					add(
+						"raw-sql-in-api",
+						"Medium" if guest else "Low",
+						c,
+						fn.name,
+						"Open to signed-out visitors" if guest else "Callers see every row the query selects",
+					)
+				continue
 			params = {a.arg for a in fn.args.args + fn.args.kwonlyargs} - {"self"} if fn else set()
 			# Values passed separately (%(name)s) and only fixed text pasted in is the usual safe way
 			# to build a WHERE clause, so it is a reminder to check, not an alarm.
@@ -518,13 +548,12 @@ IMPACT = {
 	"sql-injection": "Read any table (user emails, password hashes, API keys) or change and delete data.",
 	"guest-api": "Call the method without an account, as often as they like.",
 	"missing-permission-check": "Read or change records their role does not allow.",
+	"raw-sql-in-api": "Read records their role does not allow, through this method's query.",
 	"code-from-input": "Run any command on the server: read site_config.json, the database password and every file.",
 	"mass-assignment": "Set any field on the document, including owner, status, amounts and roles.",
 	"ssrf": "Make the server call internal addresses (cloud metadata, Redis, the database) and read the reply.",
 	"hardcoded-secret": "Use the key or password from anywhere, without touching this site.",
 }
-FSTRING = re.compile(r"""\bf(["'])(.*?)(?<!\\)\1""")
-HOLE = re.compile(r"""(['"]?)\{([A-Za-z_]\w*)\}\1""")
 
 
 def _impact(rule: str, reach: str) -> str:
@@ -539,49 +568,27 @@ def _impact(rule: str, reach: str) -> str:
 	return f"If request data reaches it, a caller could {impact[0].lower()}{impact[1:]}"
 
 
-def _fix_lines(rule: str, lines: list[str], line: int) -> list[dict]:
+def _fix_lines(rule: str, lines: list[str], line: int, reach: str = "none") -> list[dict]:
 	"""A suggested change, as diff rows, when the fix is mechanical. Otherwise empty: the rule's
-	advice says what to do."""
+	advice says what to do. SQL and permission fixes follow Frappe's guidance (see code_fix)."""
 	if not 0 < line <= len(lines):
 		return []
+	if rule in ("sql-injection", "raw-sql-in-api", "missing-permission-check"):
+		from watchtower.code_fix import suggest
+
+		return suggest(rule, lines, line, reach)
 	text = lines[line - 1]
 	indent = re.match(r"\s*", text).group(0)
 
 	def row(kind, value):
 		return {"type": kind, "text": value}
 
-	if rule == "sql-injection":
-		match = FSTRING.search(text)
-		if not match:
-			return []
-		names = []
-
-		def hole(m):
-			names.append(m.group(2))
-			return f"%({m.group(2)})s"
-
-		query = HOLE.sub(hole, match.group(2))
-		if not names or "{" in query:
-			return []
-		values = ", ".join(f'"{n}": {n}' for n in dict.fromkeys(names))
-		q = match.group(1)
-		fixed = text[: match.start()] + f"{q}{query}{q}, {{{values}}}" + text[match.end() :]
-		return [row("-", text), row("+", fixed)]
 	if rule == "guest-api":
 		for i in range(line - 2, max(line - 6, -1), -1):
 			if "allow_guest" in lines[i]:
 				fixed = re.sub(r"allow_guest\s*=\s*True\s*,?\s*", "", lines[i]).replace(", )", ")")
 				return [row("-", lines[i]), row("+", fixed)]
 		return []
-	if rule == "missing-permission-check":
-		body = lines[line] if line < len(lines) else indent + "\t"
-		body_indent = re.match(r"\s*", body).group(0) or indent + "\t"
-		check = (
-			'self.check_permission("write")'
-			if "(self" in text
-			else 'frappe.only_for("System Manager")  # the role that may do this'
-		)
-		return [row(" ", text), row("+", body_indent + check)]
 	if rule == "code-from-input" and re.search(r"\beval\(", text):
 		return [
 			row("-", text),
@@ -740,7 +747,7 @@ def get_finding(name: str) -> dict:
 		"impact": _impact(f.rule, f.reach or "none"),
 		"endpoint": f"/api/method/{f.method}" if f.method else "",
 		"context": context,
-		"fix": _fix_lines(f.rule, lines, cint(f.line)),
+		"fix": _fix_lines(f.rule, lines, cint(f.line), f.reach or "none"),
 		"blocked": blocked,
 		"can_block": bool(f.method),
 		"attempts": attempts,

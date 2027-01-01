@@ -40,7 +40,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Rule",
-   "options": "sql-injection\nguest-api\nmissing-permission-check\ncode-from-input\nmass-assignment\nssrf\nhardcoded-secret",
+   "options": "sql-injection\nraw-sql-in-api\nguest-api\nmissing-permission-check\ncode-from-input\nmass-assignment\nssrf\nhardcoded-secret",
    "read_only": 1,
    "reqd": 1
   },
@@ -155,7 +155,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2027-01-02 10:00:00.000000",
+ "modified": "2027-01-02 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Watchtower",
  "name": "App Code Finding",

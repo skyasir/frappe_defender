@@ -24,7 +24,7 @@ class AppCodeFinding(Document):
 		method: DF.Data | None
 		path: DF.Data
 		reach: DF.Literal["none", "internet", "signed-in", "readers"]
-		rule: DF.Literal["sql-injection", "guest-api", "missing-permission-check", "code-from-input", "mass-assignment", "ssrf", "hardcoded-secret"]
+		rule: DF.Literal["sql-injection", "raw-sql-in-api", "guest-api", "missing-permission-check", "code-from-input", "mass-assignment", "ssrf", "hardcoded-secret"]
 		severity: DF.Literal["Critical", "High", "Medium", "Low"]
 		snippet: DF.SmallText | None
 		status: DF.Literal["Open", "Ignored", "Fixed"]

@@ -214,10 +214,12 @@ class TestFinding(FirewallCase):
 	def test_suggested_fixes(self):
 		lines = LEAKY.splitlines()
 		line = next(i for i, l in enumerate(lines, 1) if "frappe.db.sql" in l)
-		fix = code_scan._fix_lines("sql-injection", lines, line)
-		self.assertEqual(
-			fix[1]["text"].strip(),
-			'return frappe.db.sql("select status from `tabSales Order` where name = %(order_id)s", {"order_id": order_id})',
+		fix = code_scan._fix_lines("sql-injection", lines, line, "internet")
+		added = [r["text"].strip() for r in fix if r["type"] == "+"]
+		self.assertIn("def order_status(order_id: str):", added)
+		self.assertIn(
+			'return frappe.get_all("Sales Order", filters={"name": order_id}, fields=["status"], as_list=True)',
+			added,
 		)
 		guest = code_scan._fix_lines("guest-api", lines, line - 1)
 		self.assertEqual(guest[1]["text"], "@frappe.whitelist()")
